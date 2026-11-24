@@ -2,6 +2,11 @@
 
 Newest first.
 
+## Unreleased
+
+- **Added: `pixport.colour`, colour maths for a colour picker.** The nine copy formats (RGB, HEX, HSV, HSL, CMYK, CSS `rgb()` and `hsl()`, Android ARGB, GLSL `vec3`), worked out in exact fractions and rounded half up, so `(16, 3, 0)` is hue 11.3° (11.25 exactly; Python's `round` says 11.2) and `(255, 0, 1)` in CSS is `hsl(0, 100%, 50%)`, never 360. `parse()` reads all of them back, plus `#RGB`, `#AARRGGBB` and `rgba()`. Also harmonies (complementary, analogous, triadic, split-complementary, tetradic, shades, tints), CIE Lab, the CIEDE2000 difference (all 20 pairs of Sharma, Wu and Dalal's published test data to 4 decimals), WCAG contrast and relative luminance.
+- **Added: `pixport.colour.names`, 32,502 named colours** (CSS 147, the xkcd survey 946, meodai's color-names 31,409) with the perceptually nearest name of any colour (CIEDE2000, not distance in RGB: grey `(128, 128, 128)` is nearer a lighter grey than a bluish one 32 away in RGB) in 0.9 ms (CIEDE2000 for the 512 nearest in plain Lab distance; the same answer as the full 7.3 ms search for 3,000 of 3,000 random colours), and a search both ways: names containing words (accents ignored, so "zurich" finds "Zürich Blue"), codes starting with what's typed, and the names nearest a colour typed in any format. The table is 308 KB, loaded on first use (about 50 ms). Its sources' licences are in `pixport/colour/NAMES-LICENSES.txt`.
+
 ## 2026-11-12: pixport 0.2.0, a pixel budget, neutral HDR colours, faster RAW and a hardening pass
 
 - **Greys stay grey in EXR and HDR with a non-D65 white**: the chromaticities are now adapted to D65 with the Bradford transform. ACES AP0 grey (D60) came out sRGB (1.047, 0.995, 0.915) and now comes out (1.000, 1.000, 1.000); XYZE white (1, 1, 1) came out (1.205, 0.948, 0.909) and now comes out (1.000, 1.000, 1.000). A D65 file is unchanged.

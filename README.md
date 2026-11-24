@@ -28,6 +28,24 @@ pixport scan.exr scan.png --bits 8        # PNG and TIFF: 16 bits a channel for 
 pixport --formats
 ```
 
+**Colours.** `pixport.colour` holds the maths of a colour picker, and `pixport.colour.names` 32,502 named colours:
+
+```python
+from pixport import colour
+from pixport.colour import names
+
+colour.formats((194, 65, 12))        # {"rgb": "194, 65, 12", "hex": "#C2410C", "hsv": "(17.5°, 93.8%, 76.1%)", ...,
+                                     #  "css_hsl": "hsl(17, 88%, 40%)", "argb": "#FFC2410C", "glsl": "vec3(0.761, 0.255, 0.047)"}
+colour.parse("hsl(17, 88%, 40%)")    # (192, 63, 12); any of the nine formats, #RGB, #AARRGGBB, rgba()
+colour.harmonies((194, 65, 12))      # [("Complementary", [("+180°", (12, 141, 194))]), ("Analogous", ...), ...]
+colour.delta_e(colour.lab(a), colour.lab(b))   # CIEDE2000
+colour.contrast(a, b)                # WCAG 2 contrast ratio, 1 to 21
+names.nearest((194, 65, 12))         # Named(name="Mahogany", hex="#C04000", source="names", delta_e=1.39)
+names.search("teal")                 # every name with "teal" in it; "#fade" finds names and codes alike
+```
+
+The nine formats are RGB, HEX, HSV, HSL, CMYK, CSS `rgb()`, CSS `hsl()`, Android ARGB and GLSL `vec3`. Every number is worked out in exact fractions and rounded half up once, so a string is the same everywhere. The nearest name is perceptual (CIEDE2000, checked against Sharma, Wu and Dalal's published test data), found in under a millisecond. The names come from CSS, the xkcd colour survey (CC0) and meodai's color-names (MIT); see `pixport/colour/NAMES-LICENSES.txt`.
+
 **Hostile files.** A header is a few bytes and can claim a picture of any size, so every reader checks the claimed size before it makes anything for it: past 2^28 pixels (268 million, a 16384 x 16384 picture, above the point where Pillow refuses) `pixport.read` raises `pixport.limits.TooLargeError`, a `PixportError`. `pixport.read(path, max_pixels=n)` allows more for one call, and `pixport.limits.MAX_PIXELS` sets it for the process. Readers also refuse files far too short for the picture they claim.
 
 ## Why pixport?
@@ -69,7 +87,7 @@ HDR and EXR PNGs come out bigger than ImageMagick's at 16 bits a channel, for a 
 
 ## How it's tested
 
-The suite has 410 tests with pixport-native installed (with `PIXPORT_PURE=1`, 325 run in pure Python and 80 that need pixport-native skip); any warning fails one. Against these oracles:
+The suite has 480 tests with pixport-native installed (with `PIXPORT_PURE=1`, 395 run in pure Python and 80 that need pixport-native skip); any warning fails one. Against these oracles:
 
 - **LibRaw** (through rawpy): the raw sensor values of 70 of 76 RAW files from 11 makers (raw.pixls.us, CC0) are bit for bit the same; the other 6 store full colour instead of a mosaic (Canon sRAW and mRAW, Sony's medium and small ARW) and are checked by colour. Against ImageMagick's developed pictures the median colour difference is ΔE2000 2.08 (no file above 4.1) and the median PSNR 36.5 dB; the difference is the colour matrix, which ImageMagick takes from Adobe's tables.
 - **OpenEXR 3**: 251 of 251 parts of the OpenEXR sample images decode to the same values, every compression included; ImageMagick fails on 14 mipmapped files and mixes up stereo views.
@@ -89,7 +107,7 @@ python -m venv .venv
 
 pixport-native needs Rust, maturin, CMake and a C++17 compiler (it builds libjxl from source): `maturin develop --release -m native/Cargo.toml`. On Windows, with Visual Studio 2022's CMake on PATH, set `CMAKE_GENERATOR=Visual Studio 17 2022` if a newer Visual Studio is installed too. A Rust build keeps the paths of its sources; for a wheel you'll hand out, set `RUSTFLAGS=--remap-path-prefix=%USERPROFILE%=~` first (the release's wheels are built by GitHub Actions). libjxl's own paths are trimmed by `native/build.rs`.
 
-Code layout (`src/pixport/`): `image.py` (the Image, sRGB curves), `registry.py` (formats, read, write), `limits.py` (the pixel budget), `png.py`, `tiffwrite.py`, `exr.py`, `hdr.py`, `xcf.py`, `jxl.py`; `raw/` with a TIFF reader, lossless JPEG, a module per maker, `develop.py` and the colour matrices (`colour.py`, `preview.py`); `_accel.py` loads pixport-native, whose Rust source is in `native/`.
+Code layout (`src/pixport/`): `image.py` (the Image, sRGB curves), `colour/` (colour maths and named colours), `registry.py` (formats, read, write), `limits.py` (the pixel budget), `png.py`, `tiffwrite.py`, `exr.py`, `hdr.py`, `xcf.py`, `jxl.py`; `raw/` with a TIFF reader, lossless JPEG, a module per maker, `develop.py` and the colour matrices (`colour.py`, `preview.py`); `_accel.py` loads pixport-native, whose Rust source is in `native/`.
 
 ## Credits
 

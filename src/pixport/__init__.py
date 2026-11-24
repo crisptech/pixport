@@ -8,6 +8,9 @@
 Formats (``pixport.formats()``): RAW from Canon (CR2, CR3), Nikon (NEF), Sony (ARW), Olympus/OM
 (ORF), Panasonic (RW2), Fujifilm (RAF, Bayer and X-Trans), Pentax (PEF) and any DNG; GIMP's XCF
 (layers composited as GIMP shows them); OpenEXR; Radiance HDR; JPEG XL.
+
+Colours (``pixport.colour``): the copy formats of a colour picker, harmonies, CIE Lab, CIEDE2000, WCAG
+contrast, and 32,502 named colours with the perceptually nearest name (``pixport.colour.names``).
 """
 
 from __future__ import annotations
@@ -18,4 +21,11 @@ from .errors import PixportError, UnsupportedError
 from .image import Image
 from .registry import detect, formats, read, write
 
-__all__ = ["Image", "PixportError", "UnsupportedError", "__version__", "detect", "formats", "read", "write"]
+__all__ = ["Image", "PixportError", "UnsupportedError", "__version__", "colour", "detect", "formats", "read", "write"]
+
+
+def __getattr__(name: str):
+    if name == "colour":  # colour maths and named colours (pixport.colour), loaded only when asked for
+        import importlib
+        return importlib.import_module(".colour", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
