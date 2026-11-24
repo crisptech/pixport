@@ -261,3 +261,14 @@ def test_the_quick_nearest_is_the_full_search(monkeypatch):
     # the control: with one candidate (plain Lab distance alone) it differs often
     monkeypatch.setattr(names, "CANDIDATES", 1)
     assert sum(t.nearest(c).delta_e > t.nearest(c, exact=True).delta_e + 1e-9 for c in cols[:200]) > 20
+
+
+def test_colours_alone_dont_load_numpy():
+    """import pixport and pixport.colour leave NumPy unloaded (its start-up commits about 32 MB of private memory per
+    CPU thread through OpenBLAS); the control: pixport.read, a picture function, loads it."""
+    import subprocess
+    import sys
+    code = ("import sys, pixport, pixport.colour as c; c.format((194, 65, 12), 'hsl'); a = 'numpy' in sys.modules; "
+            "pixport.read; print(a, 'numpy' in sys.modules)")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=120)
+    assert r.stdout.split() == ["False", "True"]

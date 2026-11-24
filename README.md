@@ -87,7 +87,7 @@ HDR and EXR PNGs come out bigger than ImageMagick's at 16 bits a channel, for a 
 
 ## How it's tested
 
-The suite has 480 tests with pixport-native installed (with `PIXPORT_PURE=1`, 395 run in pure Python and 80 that need pixport-native skip); any warning fails one. Against these oracles:
+The suite has 481 tests with pixport-native installed (with `PIXPORT_PURE=1`, 396 run in pure Python and 80 that need pixport-native skip); any warning fails one. Against these oracles:
 
 - **LibRaw** (through rawpy): the raw sensor values of 70 of 76 RAW files from 11 makers (raw.pixls.us, CC0) are bit for bit the same; the other 6 store full colour instead of a mosaic (Canon sRAW and mRAW, Sony's medium and small ARW) and are checked by colour. Against ImageMagick's developed pictures the median colour difference is ΔE2000 2.08 (no file above 4.1) and the median PSNR 36.5 dB; the difference is the colour matrix, which ImageMagick takes from Adobe's tables.
 - **OpenEXR 3**: 251 of 251 parts of the OpenEXR sample images decode to the same values, every compression included; ImageMagick fails on 14 mipmapped files and mixes up stereo views.

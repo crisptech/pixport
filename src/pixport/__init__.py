@@ -17,15 +17,31 @@ from __future__ import annotations
 
 __version__ = "0.2.0"
 
+import importlib
+from typing import TYPE_CHECKING
+
 from .errors import PixportError, UnsupportedError
-from .image import Image
-from .registry import detect, formats, read, write
+
+if TYPE_CHECKING:
+    from .image import Image
+    from .registry import detect, formats, read, write
 
 __all__ = ["Image", "PixportError", "UnsupportedError", "__version__", "colour", "detect", "formats", "read", "write"]
+
+# Loaded when first used: pictures need NumPy, and NumPy's start-up isn't free (its OpenBLAS commits hundreds of MB
+# of private memory on a many-core PC), so a program that only wants colours (pixport.colour) never pays for it.
+_LAZY = {"Image": ".image", "detect": ".registry", "formats": ".registry", "read": ".registry", "write": ".registry"}
 
 
 def __getattr__(name: str):
     if name == "colour":  # colour maths and named colours (pixport.colour), loaded only when asked for
-        import importlib
         return importlib.import_module(".colour", __name__)
+    if name in _LAZY:
+        value = getattr(importlib.import_module(_LAZY[name], __name__), name)
+        globals()[name] = value
+        return value
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
