@@ -4,7 +4,7 @@ Newest first.
 
 ## Unreleased
 
-- **2026-12-07: PNG output keeps the picture's resolution** when its metadata supplies DPI, including separate horizontal and vertical values.
+- **Fixed: PNG output keeps the picture's resolution** when its metadata supplies DPI, including separate horizontal and vertical values. Contributed by [@friedman-max](https://github.com/friedman-max) in [#22](https://github.com/crisptech/pixport/pull/22).
 - **Fixed: `Image.to_srgb` now raises `ValueError` for `bits` values other than 8 or 16** instead of silently writing 16-bit output. Contributed by [@victorvlr](https://github.com/victorvlr) in [#19](https://github.com/crisptech/pixport/pull/19).
 - **Fixed: `pixport` now validates `--exposure` and `--bits` before decoding the source picture** (0.053 s instead of 0.398 s on a 23.3 MB, 3000 x 2000 HDR). Contributed by [@5UM-4N](https://github.com/5UM-4N) in [#10](https://github.com/puretechteam/pixport/pull/10).
 - **Fixed: `pixport.write` rejects pictures with zero width or height** before creating an output file. Contributed by [@yuqin-dot](https://github.com/yuqin-dot) in [#20](https://github.com/crisptech/pixport/pull/20).
