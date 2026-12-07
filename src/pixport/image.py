@@ -104,6 +104,8 @@ class Image:
 
         For linear pictures ``exposure`` is in stops, and ``tonemap`` is ``"clip"`` (values over
         1 become white, as most viewers show an EXR) or ``"reinhard"`` (highlights rolled off)."""
+        if bits not in (8, 16):
+            raise ValueError(f"bits must be 8 or 16, not {bits!r}")
         px = np.asarray(self.pixels, dtype=np.float32)
         if px.ndim == 2:
             px = px[:, :, None]
