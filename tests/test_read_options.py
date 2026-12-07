@@ -11,7 +11,7 @@ import pytest
 import pixport
 
 sys.path.insert(0, str(Path(__file__).parent))
-import raw_writer  # noqa: E402
+import raw_writer
 
 
 def _dng(tmp_path):
