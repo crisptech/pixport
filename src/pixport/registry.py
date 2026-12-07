@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import inspect
 import os
 import struct
 import zlib
@@ -99,6 +100,27 @@ def _is_dng(path: Path, little: bool) -> bool:
     return any(struct.unpack_from(e + "H", entries, i)[0] == 50706 for i in range(0, len(entries) - 11, 12))
 
 
+def _check_options(reader, options: dict, fmt: str) -> None:
+    """Reject keyword arguments the reader does not accept, by name.
+
+    Readers that take \'**_options\' accept anything and are left alone; readers with
+    explicit parameters get their options checked, so a typo like `hlaf=True` is reported
+    as an unknown option instead of surfacing as a damaged file.
+    """
+    try:
+        params = inspect.signature(reader).parameters
+    except (TypeError, ValueError):
+        return
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return
+    known = {k for k, p in params.items()
+             if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)}
+    unknown = sorted(set(options) - known)
+    if unknown:
+        names = ", ".join(unknown)
+        raise PixportError(f"unknown option{'s' if len(unknown) != 1 else ''} for {fmt}: {names}")
+
+
 def read(path: str | os.PathLike, fmt: str | None = None, max_pixels: int | None = None, **options) -> Image:
     """Decode a picture. ``options`` go to the format's reader (for RAW: ``half=True`` for a
     quick half-size picture, ``white_balance="camera"|"auto"|"daylight"``). ``max_pixels`` sets
@@ -109,9 +131,11 @@ def read(path: str | os.PathLike, fmt: str | None = None, max_pixels: int | None
     entry = FORMATS.get(fmt)
     if entry is None or not entry[2]:
         raise PixportError(f"pixport doesn't read {fmt}")
+    reader = _module(entry[0]).read
+    _check_options(reader, options, fmt)
     try:
         with limits.budget(max_pixels):
-            img = _module(entry[0]).read(Path(path), fmt=fmt, **options)
+            img = reader(Path(path), fmt=fmt, **options)
     except PixportError:
         raise
     except OSError as e:
