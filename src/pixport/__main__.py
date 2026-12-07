@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import PixportError, __version__, formats, read, write
+from .image import upright_exif
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,7 +43,13 @@ def main(argv: list[str] | None = None) -> int:
             write(img, dst)
         else:
             pil = img.to_pil(bits=a.bits or 8, exposure=a.exposure or 0.0)
-            pil.save(dst)
+            save_options = {}
+            if ext in ("jpg", "jpeg", "webp"):
+                if icc := img.display_icc():
+                    save_options["icc_profile"] = icc
+                if exif := upright_exif(img.metadata.get("exif")):
+                    save_options["exif"] = b"Exif\x00\x00" + exif
+            pil.save(dst, **save_options)
     except PixportError as e:
         print(f"pixport: {e}", file=sys.stderr)
         return 1
