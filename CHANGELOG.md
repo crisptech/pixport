@@ -4,6 +4,8 @@ Newest first.
 
 ## Unreleased
 
+- **Fixed: `pixport` refuses to overwrite the source file** when given the same path (directly, via relative segments, symlinks, or hard links) as both input and output, exiting with status 2 before reading or modifying it.
+
 - **Fixed: `Image.to_srgb` now raises `ValueError` for `bits` values other than 8 or 16** instead of silently writing 16-bit output. Contributed by [@victorvlr](https://github.com/victorvlr) in [#19](https://github.com/crisptech/pixport/pull/19).
 - **Fixed: `pixport` now validates `--exposure` and `--bits` before decoding the source picture** (0.053 s instead of 0.398 s on a 23.3 MB, 3000 x 2000 HDR). Contributed by [@5UM-4N](https://github.com/5UM-4N) in [#10](https://github.com/puretechteam/pixport/pull/10).
 - **Fixed: `pixport.write` rejects pictures with zero width or height** before creating an output file. Contributed by [@yuqin-dot](https://github.com/yuqin-dot) in [#20](https://github.com/crisptech/pixport/pull/20).
