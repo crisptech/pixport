@@ -128,6 +128,8 @@ def write(img: Image, path: str | os.PathLike, fmt: str | None = None, **options
     entry = FORMATS.get(fmt)
     if entry is None or not entry[3]:
         raise PixportError(f"pixport doesn't write {fmt}")
+    if 0 in img.pixels.shape[:2]:
+        raise PixportError("Can't write an empty picture")
     try:
         _module(entry[0]).write(img, Path(path), **options)
     except PixportError:
