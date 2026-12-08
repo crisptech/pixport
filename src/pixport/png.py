@@ -1,5 +1,5 @@
 """PNG writing, 8 or 16 bits a channel (Pillow can't write 16-bit colour), with the photo's EXIF and
-ICC profile carried over (eXIf and iCCP chunks).
+ICC profile and resolution carried over (eXIf, iCCP and pHYs chunks).
 
 Pictures are stored as small as they losslessly go: 16 bits that only hold 8 bits' worth become 8,
 an alpha channel that's opaque everywhere is dropped, grey stays one channel, and 256 colours or
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import struct
 import zlib
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,16 @@ COLOUR_TYPE = {1: 0, 2: 4, 3: 2, 4: 6}  # channels -> grey, grey+alpha, RGB, RGB
 
 def _chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+
+def _physical_resolution(dpi: float | tuple[float, float] | None) -> bytes | None:
+    """PNG pHYs uses whole pixels per metre; an inch is exactly 0.0254 metres."""
+    axes = dpi if isinstance(dpi, tuple) else (dpi, dpi)
+    max_dpi = (2**31 - 1) * 0.0254
+    if len(axes) != 2 or not all(isinstance(axis, Real) and 0 < axis <= max_dpi for axis in axes):
+        return None
+    x, y = (round(axis / 0.0254) for axis in axes)
+    return struct.pack(">IIB", x, y, 1) if x > 0 and y > 0 else None
 
 
 def _apply(rows: np.ndarray, prev: np.ndarray, bpp: int, kind: int) -> np.ndarray:
@@ -250,7 +261,8 @@ def deflate(raw: bytes, level: int = LEVEL, strategy: int = zlib.Z_DEFAULT_STRAT
     return b"\x78\x9c" + b"".join(p[0] for p in parts) + struct.pack(">I", check)
 
 
-def encode(pixels: np.ndarray, *, exif: bytes | None = None, icc: bytes | None = None, level: int = LEVEL) -> bytes:
+def encode(pixels: np.ndarray, *, exif: bytes | None = None, icc: bytes | None = None,
+           dpi: float | tuple[float, float] | None = None, level: int = LEVEL) -> bytes:
     """A PNG of an (h, w, c) uint8 or uint16 array, in its smallest lossless form (:func:`reduce`)."""
     if pixels.ndim == 2:
         pixels = pixels[:, :, None]
@@ -263,6 +275,8 @@ def encode(pixels: np.ndarray, *, exif: bytes | None = None, icc: bytes | None =
         out.append(_chunk(b"iCCP", b"ICC Profile\x00\x00" + zlib.compress(icc)))
     if exif:
         out.append(_chunk(b"eXIf", exif))
+    if (resolution := _physical_resolution(dpi)) is not None:
+        out.append(_chunk(b"pHYs", resolution))
     if palette is not None:
         out.append(_chunk(b"PLTE", palette))
         if trns:
@@ -289,4 +303,4 @@ def write(img: Image, path: Path, bits: int | None = None, **opts) -> None:
         bits = 16 if img.transfer == "linear" or img.metadata.get("bits", 8) > 8 else 8
     px = img.to_srgb(bits=bits, exposure=opts.get("exposure", 0.0), tonemap=opts.get("tonemap", "clip"))
     Path(path).write_bytes(encode(px, exif=upright_exif(img.metadata.get("exif")), icc=img.display_icc(),
-                                  level=opts.get("level", LEVEL)))
+                                  dpi=img.metadata.get("dpi"), level=opts.get("level", LEVEL)))
