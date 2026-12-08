@@ -4,6 +4,7 @@ Newest first.
 
 ## Unreleased
 
+- Pillow-backed JPEG and WebP output now preserves ICC profiles and upright EXIF metadata.
 - **Fixed: `pixport` refuses to overwrite the source file** when given the same path (directly, via relative segments, symlinks, or hard links) as both input and output, exiting with status 2 before reading or modifying it.
 - **Fixed: PNG output keeps the picture's resolution** when its metadata supplies DPI, including separate horizontal and vertical values. Contributed by [@friedman-max](https://github.com/friedman-max) in [#22](https://github.com/crisptech/pixport/pull/22).
 - **2026-12-07: TIFF output now keeps DPI and camera capture metadata**, including unequal horizontal and vertical resolution and exposure time, without changing the developed pixels.
