@@ -4,6 +4,7 @@ doesn't write itself need Pillow)."""
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -11,6 +12,18 @@ from . import PixportError, __version__, formats, read, write
 from .image import upright_exif
 
 _JPEG_MAX_APP1_PAYLOAD = 65533  # The 16-bit segment length includes its two length bytes.
+
+
+def _same_file(src: Path, dst: Path) -> bool:
+    try:
+        if src.resolve() == dst.resolve():
+            return True
+    except OSError:
+        pass
+    try:
+        return os.path.samefile(src, dst)
+    except OSError:
+        return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,7 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     if not a.src or not a.dst:
         ap.error("give a picture to read and a file to write")
     try:
+        src = Path(a.src)
         dst = Path(a.dst)
+        if _same_file(src, dst):
+            print(f"pixport: {a.src} and {a.dst} are the same file", file=sys.stderr)
+            return 2
         ext = dst.suffix.lower().lstrip(".")
         own = ext not in ("png", "tif", "tiff") and ext in {k for k, v in formats().items() if v["write"]}
         if own and a.exposure is not None:  # checked before reading: decoding a big picture takes a while
