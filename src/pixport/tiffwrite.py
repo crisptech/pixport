@@ -1,19 +1,70 @@
 """TIFF writing, 8 or 16 bits a channel (Pillow can't write 16-bit colour): Deflate-compressed strips
-with the horizontal predictor, the ICC profile, and the camera's make and model and the date from the
-photo (as TIFF tags; the rest of the EXIF isn't carried)."""
+with the horizontal predictor, the ICC profile, resolution, and the photo's camera metadata."""
 
 from __future__ import annotations
 
 import struct
 import zlib
+from fractions import Fraction
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
 
 from .image import Image
+from .raw.tiff import EXIF_IFD, _le_value, _pack_ifd, read_ifd
 
 ROWS_PER_STRIP = 64
-ASCII, SHORT, LONG, UNDEFINED = 2, 3, 4, 7
+ASCII, SHORT, LONG, RATIONAL, UNDEFINED = 2, 3, 4, 5, 7
+
+# Capture metadata describes the source photo, not the new TIFF's dimensions or pixel encoding.
+_CAMERA_TAGS = {
+    33434, 33437, 34850, 34855, 34864, 34865, 34866, 34867, 34868, 34869, 36864, 36867, 36868,
+    36880, 36881, 36882, 37377, 37378, 37379, 37380, 37381, 37383, 37384, 37385, 37386,
+    37520, 37521, 37522, 41986, 41987, 41989, 42034, 42035, 42036,
+}
+
+
+def _resolution(dpi: float | tuple[float, float] | None) -> list[bytes]:
+    """Pack both DPI axes as unsigned TIFF rationals, or omit both."""
+    axes = dpi if isinstance(dpi, tuple) else (dpi, dpi)
+    max_uint = (1 << 32) - 1
+    if len(axes) != 2 or not all(isinstance(axis, Real) and 0 < axis <= max_uint for axis in axes):
+        return []
+    values = []
+    for axis in axes:
+        value = float(axis)
+        denom_limit = min(10_000, int(max_uint / max(value, 1)))
+        rational = Fraction(value).limit_denominator(denom_limit)
+        if not rational:
+            return []
+        values.append(struct.pack("<II", rational.numerator, rational.denominator))
+    return values
+
+
+def _camera_entries(exif: bytes | None) -> list[tuple[int, int, int, bytes]]:
+    """Read capture tags from a sub-IFD, with a fallback for flat EXIF blobs."""
+    if not isinstance(exif, bytes) or len(exif) < 8 or exif[:4] not in (b"II*\0", b"MM\0*"):
+        return []
+    order = "<" if exif[:2] == b"II" else ">"
+    try:
+        first = read_ifd(exif, struct.unpack_from(order + "I", exif, 4)[0], 0, order)
+    except (ValueError, struct.error):
+        return []
+    candidates = dict(first)
+    pointer = first.get(EXIF_IFD)
+    if pointer is not None and pointer.type == LONG and pointer.count == 1:
+        try:
+            candidates.update(read_ifd(exif, int(pointer.value), 0, order))
+        except (ValueError, struct.error):
+            pass
+    result = []
+    for tag, entry in candidates.items():
+        if tag in _CAMERA_TAGS and 0 < entry.size <= 1 << 16 and entry.type in (ASCII, SHORT, LONG, RATIONAL, UNDEFINED, 10):
+            value = _le_value(entry)
+            if value is not None:
+                result.append((tag, entry.type, entry.count, value))
+    return result
 
 
 def _predict(block: np.ndarray, c: int) -> np.ndarray:
@@ -23,7 +74,8 @@ def _predict(block: np.ndarray, c: int) -> np.ndarray:
     return out
 
 
-def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str] | None = None, level: int = 6) -> bytes:
+def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str] | None = None, level: int = 6,
+           dpi: float | tuple[float, float] | None = None, exif: bytes | None = None) -> bytes:
     if pixels.ndim == 2:
         pixels = pixels[:, :, None]
     h, w, c = pixels.shape
@@ -60,11 +112,18 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
     add(278, LONG, [ROWS_PER_STRIP])
     add(279, LONG, [len(s) for s in strips])
     add(284, SHORT, [1])
+    resolution = _resolution(dpi)
+    if resolution:
+        entries.extend((tag, RATIONAL, 1, val) for tag, val in zip((282, 283), resolution))
+        add(296, SHORT, [2])  # inches
     add(317, SHORT, [2])  # horizontal predictor
     if c in (2, 4):
         add(338, SHORT, [2])  # unassociated alpha
     if icc:
         add(34675, UNDEFINED, icc)
+    camera = _camera_entries(exif)
+    if camera:
+        add(EXIF_IFD, LONG, [0])
     entries.sort(key=lambda e: e[0])
     ifd_size = 2 + 12 * len(entries) + 4
     pos = 8 + ifd_size
@@ -72,7 +131,14 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
     for _tag, _typ, _count, data in entries:  # values over 4 bytes go after the IFD
         if len(data) > 4:
             extra.append(data + (b"\0" if len(data) % 2 else b""))
-    data_start = pos + sum(len(x) for x in extra)
+    # The EXIF sub-IFD is before the strips; all of its offsets are relative to the TIFF header.
+    camera_at = pos + sum(len(x) for x in extra)
+    camera_ifd = _pack_ifd(camera, camera_at) if camera else b""
+    if camera:
+        i = next(i for i, e in enumerate(entries) if e[0] == EXIF_IFD)
+        entries[i] = (EXIF_IFD, LONG, 1, struct.pack("<I", camera_at))
+    camera_ifd += b"\0" * (len(camera_ifd) % 2)
+    data_start = camera_at + len(camera_ifd)
     offsets, at = [], data_start
     for s in strips:
         offsets.append(at)
@@ -90,7 +156,7 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
             blobs.append(padded)
             at += len(padded)
     ifd.append(struct.pack("<I", 0))
-    return b"II*\0" + struct.pack("<I", 8) + b"".join(ifd) + b"".join(blobs) + b"".join(strips)
+    return b"II*\0" + struct.pack("<I", 8) + b"".join(ifd) + b"".join(blobs) + camera_ifd + b"".join(strips)
 
 
 def write(img: Image, path: Path, bits: int | None = None, **opts) -> None:
@@ -100,4 +166,5 @@ def write(img: Image, path: Path, bits: int | None = None, **opts) -> None:
     md = img.metadata
     text = {271: str(md.get("make", "") or ""), 272: str(md.get("model", "") or ""),
             306: str(md.get("datetime", "") or ""), 305: "pixport"}
-    Path(path).write_bytes(encode(px, icc=img.display_icc(), text=text, level=opts.get("level", 6)))
+    Path(path).write_bytes(encode(px, icc=img.display_icc(), text=text, level=opts.get("level", 6),
+                                 dpi=md.get("dpi"), exif=md.get("exif")))
