@@ -4,10 +4,10 @@ Newest first.
 
 ## Unreleased
 
-- Pillow-backed JPEG and WebP output now preserves ICC profiles and upright EXIF metadata.
-- **Fixed: `pixport` refuses to overwrite the source file** when given the same path (directly, via relative segments, symlinks, or hard links) as both input and output, exiting with status 2 before reading or modifying it.
+- **Fixed: JPEG and WebP output keep the colour profile and EXIF.** The ICC profile and upright EXIF are carried over; EXIF bigger than JPEG's 64 KB limit is left out instead of stopping the conversion. Contributed by [@pranavyewale25](https://github.com/pranavyewale25) in [#24](https://github.com/crisptech/pixport/pull/24).
+- **Fixed: `pixport` refuses to overwrite the source file** when given the same path (directly, via relative segments, symlinks, or hard links) as both input and output, exiting with status 2 before reading or modifying it. Contributed by [@helmipradita](https://github.com/helmipradita) in [#23](https://github.com/crisptech/pixport/pull/23).
+- **Fixed: TIFF output keeps the resolution and camera capture metadata**, including unequal horizontal and vertical resolution and exposure time, without changing the developed pixels. Contributed by [@friedman-max](https://github.com/friedman-max) in [#25](https://github.com/crisptech/pixport/pull/25).
 - **Fixed: PNG output keeps the picture's resolution** when its metadata supplies DPI, including separate horizontal and vertical values. Contributed by [@friedman-max](https://github.com/friedman-max) in [#22](https://github.com/crisptech/pixport/pull/22).
-- **2026-12-07: TIFF output now keeps DPI and camera capture metadata**, including unequal horizontal and vertical resolution and exposure time, without changing the developed pixels.
 - **Fixed: `Image.to_srgb` now raises `ValueError` for `bits` values other than 8 or 16** instead of silently writing 16-bit output. Contributed by [@victorvlr](https://github.com/victorvlr) in [#19](https://github.com/crisptech/pixport/pull/19).
 - **Fixed: `pixport` now validates `--exposure` and `--bits` before decoding the source picture** (0.053 s instead of 0.398 s on a 23.3 MB, 3000 x 2000 HDR). Contributed by [@5UM-4N](https://github.com/5UM-4N) in [#10](https://github.com/puretechteam/pixport/pull/10).
 - **Fixed: `pixport.write` rejects pictures with zero width or height** before creating an output file. Contributed by [@yuqin-dot](https://github.com/yuqin-dot) in [#20](https://github.com/crisptech/pixport/pull/20).
