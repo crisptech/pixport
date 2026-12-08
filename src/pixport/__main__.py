@@ -10,6 +10,8 @@ from pathlib import Path
 from . import PixportError, __version__, formats, read, write
 from .image import upright_exif
 
+_JPEG_MAX_APP1_PAYLOAD = 65533  # The 16-bit segment length includes its two length bytes.
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="pixport", description="Convert camera RAW, XCF, EXR, HDR and JPEG XL pictures.")
@@ -48,7 +50,9 @@ def main(argv: list[str] | None = None) -> int:
                 if icc := img.display_icc():
                     save_options["icc_profile"] = icc
                 if exif := upright_exif(img.metadata.get("exif")):
-                    save_options["exif"] = b"Exif\x00\x00" + exif
+                    exif = b"Exif\x00\x00" + exif
+                    if ext == "webp" or len(exif) <= _JPEG_MAX_APP1_PAYLOAD:
+                        save_options["exif"] = exif
             pil.save(dst, **save_options)
     except PixportError as e:
         print(f"pixport: {e}", file=sys.stderr)
