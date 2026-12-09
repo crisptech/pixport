@@ -64,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
             write(img, dst)
         else:
             pil = img.to_pil(bits=a.bits or 8, exposure=a.exposure or 0.0)
+            icc = img.display_icc() if ext in ("jpg", "jpeg", "webp") else None
             flattened = ext in ("jpg", "jpeg") and pil.mode in ("LA", "RGBA")
             if flattened:
                 from PIL import Image as PILImage
@@ -72,11 +73,20 @@ def main(argv: list[str] | None = None) -> int:
                 background = ImageColor.getrgb(a.background)
                 if len(background) == 4 and background[3] != 255:
                     raise PixportError("JPEG background color must be opaque")
-                backdrop = PILImage.new("RGBA", pil.size, (*background[:3], 255))
-                pil = PILImage.alpha_composite(backdrop, pil.convert("RGBA")).convert("RGB")
+                red, green, blue = background[:3]
+                # The ICC header's data colour space signature starts at byte 16.
+                gray_profile = pil.mode == "LA" and icc is not None and icc[16:20] == b"GRAY"
+                if gray_profile and red == green == blue:
+                    pil = PILImage.composite(pil.getchannel("L"), PILImage.new("L", pil.size, red),
+                                             pil.getchannel("A"))
+                else:
+                    backdrop = PILImage.new("RGBA", pil.size, (red, green, blue, 255))
+                    pil = PILImage.alpha_composite(backdrop, pil.convert("RGBA")).convert("RGB")
+                    if gray_profile:
+                        icc = None  # An RGB JPEG cannot use the source's gray profile.
             save_options = {}
             if ext in ("jpg", "jpeg", "webp"):
-                if icc := img.display_icc():
+                if icc:
                     save_options["icc_profile"] = icc
                 if exif := upright_exif(img.metadata.get("exif")):
                     exif = b"Exif\x00\x00" + exif

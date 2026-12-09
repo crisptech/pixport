@@ -4,7 +4,7 @@ Newest first.
 
 ## Unreleased
 
-- **JPEG output from the command line flattens transparency** onto white by default, or onto a color set with `--background`. The command reports when it flattens a picture.
+- **JPEG output from the command line flattens transparency** onto white by default, or onto a color set with `--background`. The command reports when it flattens a picture. Grayscale JPEGs keep their grayscale color profile when the background is neutral.
 - **Fixed: `half=True` on a RAW picture one row or one column in size** no longer says the file "looks damaged". Half of one row is no rows, so such a picture is developed at full size. Contributed by [@dongheun89](https://github.com/dongheun89) in [#26](https://github.com/crisptech/pixport/pull/26).
 - **Fixed: JPEG and WebP output keep the colour profile and EXIF.** The ICC profile and upright EXIF are carried over; EXIF bigger than JPEG's 64 KB limit is left out instead of stopping the conversion. Contributed by [@pranavyewale25](https://github.com/pranavyewale25) in [#24](https://github.com/crisptech/pixport/pull/24).
 - **Fixed: `pixport` refuses to overwrite the source file** when given the same path (directly, via relative segments, symlinks, or hard links) as both input and output, exiting with status 2 before reading or modifying it. Contributed by [@helmipradita](https://github.com/helmipradita) in [#23](https://github.com/crisptech/pixport/pull/23).
