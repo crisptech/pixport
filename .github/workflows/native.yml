@@ -55,6 +55,7 @@ jobs:
   check:
     needs: wheels
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest]
         python: ["3.10", "3.13"]
