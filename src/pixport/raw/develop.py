@@ -139,7 +139,7 @@ def develop(raw: RawData, half: bool = False, white_balance: str = "camera", ton
     """The picture in ``raw``, as a linear-light :class:`Image` in sRGB primaries.
 
     ``half``: a half-size picture without demosaicing (each 2x2 block becomes one pixel), much
-    quicker. ``white_balance``: ``"camera"`` (as shot), ``"daylight"`` or ``"auto"`` (grey
+    quicker; a picture under two rows or columns stays full size. ``white_balance``: ``"camera"`` (as shot), ``"daylight"`` or ``"auto"`` (grey
     world). ``tone``: ``"magick"``, ``"auto"`` or ``"linear"`` (see the module notes);
     ``bright`` scales the exposure."""
     if tone not in ("magick", "auto", "linear"):
@@ -153,6 +153,8 @@ def develop(raw: RawData, half: bool = False, white_balance: str = "camera", ton
     h, w = min(int(h), full_h - top), min(int(w), full_w - left)
     if h < 1 or w < 1:
         raise PixportError("The RAW file's crop is empty")
+    if h < 2 or w < 2:
+        half = False  # half of one row or column is nothing: such a picture stays full size
     white = float(raw.white)
     md = dict(raw.metadata)
     wb = raw.wb
