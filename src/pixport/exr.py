@@ -1045,9 +1045,9 @@ def _dwa_to_linear() -> np.ndarray:
     global _DWA_LINEAR
     if _DWA_LINEAR is None:
         bits = np.arange(65536, dtype=np.uint32).astype(np.uint16)
-        h = bits.view(np.float16).astype(np.float32)
-        a = np.abs(h)
         with np.errstate(over="ignore", invalid="ignore"):
+            h = bits.view(np.float16).astype(np.float32)
+            a = np.abs(h)
             v = np.where(a <= 1, np.power(a, np.float32(2.2)), np.exp(np.float32(2.2) * (a - np.float32(1))))
             v = np.where(np.isfinite(h), np.where(h < 0, -v, v), np.float32(0)).astype(np.float16)
         _DWA_LINEAR = v.view(np.uint16)
