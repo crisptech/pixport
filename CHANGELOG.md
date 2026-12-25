@@ -4,6 +4,8 @@ Newest first.
 
 ## Unreleased
 
+- **Fixed: Radiance HDR output keeps exposure and colour correction metadata** without altering the stored pixel values.
+
 - **Fixed: reading OpenEXR images on ARM Linux and macOS** no longer prints an "invalid value encountered in cast" warning, for DWA, B44 and the other codecs. Contributed by [@friedman-max](https://github.com/friedman-max) in [#28](https://github.com/crisptech/pixport/pull/28).
 - **JPEG output from the command line flattens transparency** onto white by default, or onto a color set with `--background`. The command reports when it flattens a picture. Grayscale JPEGs keep their grayscale color profile when the background is neutral. Contributed by [@friedman-max](https://github.com/friedman-max) in [#27](https://github.com/crisptech/pixport/pull/27).
 - **Fixed: `half=True` on a RAW picture one row or one column in size** no longer says the file "looks damaged". Half of one row is no rows, so such a picture is developed at full size. Contributed by [@dongheun89](https://github.com/dongheun89) in [#26](https://github.com/crisptech/pixport/pull/26).

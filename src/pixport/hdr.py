@@ -10,6 +10,7 @@ the four components is run-length coded on its own after a (2, 2, length) marker
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -339,5 +340,22 @@ def write(img: Image, path: Path, **_options) -> None:
     if h < 1 or w < 1:
         raise PixportError("Can't write an empty picture")
     data = encode_rgbe(float_to_rgbe(colour))
-    head = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\nSOFTWARE=pixport\n\n" + f"-Y {h} +X {w}\n".encode()
-    Path(path).write_bytes(head + data)
+    header = ["#?RADIANCE", "FORMAT=32-bit_rle_rgbe", "SOFTWARE=pixport"]
+    try:
+        exposure = float(img.metadata.get("hdr_exposure", 1.0))
+    except (TypeError, ValueError, OverflowError):
+        exposure = 1.0
+    if math.isfinite(exposure) and exposure != 1.0:
+        header.append(f"EXPOSURE={exposure}")
+
+    correction = img.metadata.get("hdr_colorcorr")
+    if isinstance(correction, (tuple, list, np.ndarray)):
+        try:
+            values = tuple(float(value) for value in correction)
+        except (TypeError, ValueError, OverflowError):
+            values = ()
+        if len(values) == 3 and values != (1.0, 1.0, 1.0) and all(map(math.isfinite, values)):
+            header.append("COLORCORR=" + " ".join(map(str, values)))
+
+    header.extend(("", f"-Y {h} +X {w}", ""))
+    Path(path).write_bytes("\n".join(header).encode("ascii") + data)
