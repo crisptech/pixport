@@ -38,7 +38,7 @@ pixport --formats
 
 | Format | Read | Write |
 |---|---|---|
-| Camera RAW: CR2 (with sRAW and mRAW), CR3 (with cRAW), NEF (Nikon's High Efficiency RAW and small NEF excepted), ARW (with Sony's medium and small RAW), ORF, RW2, RAF (Bayer and X-Trans), PEF, DNG | ✓ | |
+| Camera RAW: CR2 (with sRAW and mRAW), CR3 (with cRAW), NEF (including packed 12-bit small NEF from the D4S and D810, except Nikon's High Efficiency RAW), ARW (with Sony's medium and small RAW), ORF, RW2, RAF (Bayer and X-Trans), PEF, DNG | ✓ | |
 | GIMP XCF (8 to 32 bits, layers, masks, groups, every layer mode) | ✓ | |
 | OpenEXR (scanline and tiled, multi-part, every compression: RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB) | ✓ | ✓ (ZIP or PIZ) |
 | Radiance HDR (RGBE) | ✓ | ✓ |
@@ -76,6 +76,7 @@ The suite has 410 tests with pixport-native installed (with `PIXPORT_PURE=1`, 32
 - **djxl** (libjxl): the JPEG XL conformance files decode to the same pixels.
 - **XCF**: files built in the tests for every precision, compression and colour mode, and every layer mode checked against values worked out from GIMP's definitions.
 - **Pillow** and **OpenCV** read back every PNG and TIFF written (8 and 16 bits, palettes, every filter), and a decoder written in the tests apart from pixport's code checks each filter.
+- **Nikon small NEF** stores full colour with a tone curve, which pixport approximates. To compare with LibRaw, save the CC0 [raw.pixls.us](https://raw.pixls.us/) samples 2227 and 2036 as `corpus/D4S.NEF` and `corpus/D810.NEF`. With `rawpy` and `scikit-image` installed, run `python -m pytest -s tests/test_nikon_small.py` to see the median ΔE2000.
 - **pixport-native against NumPy**: the same results both ways for every decoder and the PNG filter.
 - **Damaged and hostile files** (cut short, impossible sizes and counts, a few bytes claiming gigapixels) raise `pixport.PixportError`, never anything else, without huge allocations; so do write errors (a folder that isn't there, a picture too big for the format).
 
