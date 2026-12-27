@@ -1,7 +1,7 @@
 """Nikon NEF: a TIFF whose raw SubIFD holds the mosaic, uncompressed (12/14-bit packed or
 16-bit) or Huffman coded (compression 34713, "lossy" and "lossless"); the maker note (an embedded
 TIFF) has the compression's predictors and linearization curve (0x96), the white balance (0x0C),
-black level (0x3D) and the camera's crop (0x45).
+black level (0x3D) and the camera's crop (0x45). Small NEFs hold full colour instead of a mosaic.
 
 The coded stream is MSB-first without byte stuffing. Each photosite's difference is coded as a
 Huffman symbol (low nibble: length, high nibble: shift) plus that many bits; each row continues
@@ -152,6 +152,34 @@ def decode_compressed(data: bytes, off: int, width: int, height: int, meta: byte
     return curve[raw], white
 
 
+def _small_nef(data: bytes, off: int, width: int, height: int) -> np.ndarray:
+    """Two 12-bit lumas and one Cb, Cr pair in six little-endian bytes.
+    See https://www.rawdigger.com/howtouse/nikon-small-raw-internals for the layout.
+    """
+    from .canon import _interp
+
+    rgb = np.empty((height, width, 3), np.float32)
+    for top in range(0, height, 128):
+        rows = rgb[top : top + 128]
+        n = len(rows) * width
+        start = off + top * width * 3
+        pairs = unpack_bits(data[start : start + n * 3], n * 2, 12, "lsb").reshape(len(rows), -1, 4)
+        y = pairs[:, :, :2].reshape(len(rows), width).astype(np.float32)
+        cb = _interp(pairs[:, :, 2], 1) - 2048
+        cr = _interp(pairs[:, :, 3], 1) - 2048
+        # Luma past the nominal white has unreliable chroma: keep highlights neutral.
+        clipped = y > 2047
+        cb[clipped] = cr[clipped] = 0
+        rows[:, :, 0] = y + 1.402 * cr
+        rows[:, :, 1] = y - 0.34414 * cb - 0.71414 * cr
+        rows[:, :, 2] = y + 1.772 * cb
+    # Approximate the camera's tone curve (checked against D4S and D810 pictures).
+    np.clip(rgb, 0, 2047, out=rgb)
+    rgb /= 2047
+    np.power(rgb, 1.7, out=rgb)
+    return rgb
+
+
 def decode(path: Path, fmt: str = "nef") -> RawData:
     data = path.read_bytes()
     t = Tiff(data)
@@ -174,14 +202,22 @@ def decode(path: Path, fmt: str = "nef") -> RawData:
     mk = t.makernote()
     mn = mk[1] if mk and mk[0] == "nikon" else None
     md = camera_metadata(t)
-    white = float((1 << bits) - 1)
     n = width * height
     kind = mn.int(0x93) if mn is not None else None  # NEFCompression
     if kind in (13, 14):
         raise UnsupportedError("Nikon's High Efficiency RAW (HE and HE*) isn't supported")
+    linear = None
+    white = 1.0 if kind == 8 else float((1 << bits) - 1)
     if kind == 8:
-        raise UnsupportedError("Nikon's small NEF (sRAW) isn't supported")
-    if comp == 34713 and size * 8 < n * bits:
+        if bits != 12 or width % 2 or len(offs) != 1 or len(counts) != 1:
+            raise UnsupportedError("Expected a small NEF with one strip of 12-bit pixel pairs")
+        if 0x0C in mn and mn[0x0C].type != 5:  # Nikon WB_RBLevels must be unsigned rationals
+            raise PixportError("Invalid white balance in this small NEF")
+        if counts[0] != n * 3 or size != n * 3:
+            raise PixportError("This small NEF's sensor data does not match its size")
+        linear = _small_nef(data, off, width, height)
+        cfa = None
+    elif comp == 34713 and size * 8 < n * bits:
         meta = mn[0x96].raw() if mn is not None and 0x96 in mn else None
         if meta is None:
             raise PixportError("This compressed NEF has no linearization table")
@@ -204,14 +240,19 @@ def decode(path: Path, fmt: str = "nef") -> RawData:
     dims = ifd.ints(33421) or [2, 2]
     pattern = np.array(pat[:4], dtype=np.uint8).reshape(2, 2) if dims[:2] == [2, 2] and len(pat) >= 4 else \
         np.array([[0, 1], [1, 2]], np.uint8)
-    raw = RawData(cfa=cfa, pattern=pattern, white=white, metadata=md)
+    raw = RawData(cfa=cfa, linear=linear, pattern=pattern, white=white, metadata=md)
     raw.orientation = t.ifds[0].int(274, 1) if t.ifds else 1
     if mn is not None:
         wbv = mn.floats(0x0C)
         if wbv and len(wbv) >= 2 and wbv[0] > 0 and wbv[1] > 0:
             raw.wb = (wbv[0], 1.0, wbv[1])
         blk = mn.ints(0x3D)
-        if blk and len(blk) >= 4:
+        if linear is not None:
+            # The camera already subtracted black and applied white balance.
+            # Undo the same normalized gains that develop() applies.
+            gains = np.asarray(raw.wb, np.float32)
+            linear /= gains / gains.min()
+        elif blk and len(blk) >= 4:
             shift = max(0, 14 - bits)
             raw.black = np.array([[blk[0], blk[1]], [blk[2], blk[3]]], dtype=np.float64) / (1 << shift)
         crop = mn.ints(0x45)
