@@ -13,6 +13,8 @@ import pixport.__main__ as cli
     ("--bits", "8", "--bits"),
     ("--background", "black", "--background"),
 ])
+
+
 def test_cli_rejects_unsupported_options_before_reading(monkeypatch, capsys, tmp_path, ext, flag, value, opt_name):
     def fail_if_called(*args, **kwargs):
         raise AssertionError("read() should not be called before validating output flags")

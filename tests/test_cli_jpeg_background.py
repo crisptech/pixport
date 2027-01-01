@@ -27,6 +27,8 @@ def alpha_exr(tmp_path):
     ("jpeg", ["--background", "#204060"], (32, 64, 96)),
     ("JpEg", ["--background", "white"], (255, 255, 255)),
 ])
+
+
 def test_cli_flattens_alpha_for_jpeg(tmp_path, alpha_exr, ext, args, background):
     dst = tmp_path / f"output.{ext}"
     result = subprocess.run([sys.executable, "-m", "pixport", *args, str(alpha_exr), str(dst)],
@@ -75,6 +77,8 @@ def test_cli_rejects_invalid_jpeg_background(tmp_path, alpha_exr, color, message
     ([], "L", 255),
     (["--background", "#204060"], "RGB", (32, 64, 96)),
 ])
+
+
 def test_cli_flattens_grey_xcf_with_gray_icc(tmp_path, args, mode, background):
     # Synthetic Little CMS D50 gray profile with a gamma of 2.2.
     icc = b64decode(
