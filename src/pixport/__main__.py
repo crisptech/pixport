@@ -73,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
                          if i != img.metadata["exr_part"]]
                 if parts:
                     print(f"pixport: skipped EXR parts: {', '.join(parts)}", file=sys.stderr)
+            if ext == "hdr" and img.has_alpha:
+                print("pixport: dropped alpha channel for HDR output", file=sys.stderr)
         else:
             pil = img.to_pil(bits=a.bits or 8, exposure=a.exposure or 0.0)
             icc = img.display_icc() if ext in ("jpg", "jpeg", "webp") else None

@@ -7,6 +7,7 @@ Newest first.
 ### Fixed
 
 - EXR files written from EXR files keep their comments and owner, and the command line names the channels and parts it leaves out. Contributed by [@helmipradita](https://github.com/helmipradita) in [#33](https://github.com/crisptech/pixport/pull/33).
+- The command line says when a Radiance HDR file was written without the picture's transparency. Contributed by [@DushsK](https://github.com/DushsK) in [#43](https://github.com/crisptech/pixport/pull/43).
 - Radiance HDR files written from Radiance HDR files keep their exposure and colour correction lines. The stored pixel values don't change. Contributed by [@Anshieee](https://github.com/Anshieee) in [#31](https://github.com/crisptech/pixport/pull/31).
 
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
