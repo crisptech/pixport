@@ -71,6 +71,19 @@ def main(argv: list[str] | None = None) -> int:
                 write(img, dst)
             else:
                 write(img, dst, quality=a.quality)
+            if ext == "exr" and img.format == "exr":
+                names = set("RGB" if img.channels >= 3 else "Y")
+                if img.has_alpha:
+                    names.add("A")
+                missing = [repr(c) for c in img.metadata["exr_channels"] if c not in names]
+                if missing:
+                    print(f"pixport: EXR channels not written by name: {', '.join(missing)}", file=sys.stderr)
+                parts = [repr(p) for i, p in enumerate(img.metadata.get("exr_parts", []))
+                         if i != img.metadata["exr_part"]]
+                if parts:
+                    print(f"pixport: skipped EXR parts: {', '.join(parts)}", file=sys.stderr)
+            if ext == "hdr" and img.has_alpha:
+                print("pixport: dropped alpha channel for HDR output", file=sys.stderr)
         else:
             pil = img.to_pil(bits=a.bits or 8, exposure=a.exposure or 0.0)
             icc = img.display_icc() if ext in ("jpg", "jpeg", "webp") else None
