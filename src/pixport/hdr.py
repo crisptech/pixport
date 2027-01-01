@@ -326,7 +326,7 @@ def encode_rgbe(rgbe: np.ndarray) -> bytes:
     return bytes(out)
 
 
-def write(img: Image, path: Path, **_options) -> None:
+def write(img: Image, path: Path) -> None:
     """Writes img as run-length coded RGBE (top row first); alpha is dropped."""
     px = np.asarray(img.pixels, np.float32)
     if px.ndim == 2:

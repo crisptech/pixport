@@ -351,11 +351,12 @@ def read(path: str | Path, max_pixels: int | None = None) -> tuple[np.ndarray, d
         return None
 
 
-def write(img: Image, path: Path, bits: int | None = None, **opts) -> None:
+def write(img: Image, path: Path, bits: int | None = None, *, exposure: float = 0.0,
+          tonemap: str = "clip", level: int = LEVEL) -> None:
     """bits: 8 or 16; by default 16 for pictures with more than 8 bits of their own (RAW, EXR, HDR,
     high-bit XCF), 8 otherwise."""
     if bits is None:
         bits = 16 if img.transfer == "linear" or img.metadata.get("bits", 8) > 8 else 8
-    px = img.to_srgb(bits=bits, exposure=opts.get("exposure", 0.0), tonemap=opts.get("tonemap", "clip"))
+    px = img.to_srgb(bits=bits, exposure=exposure, tonemap=tonemap)
     Path(path).write_bytes(encode(px, exif=upright_exif(img.metadata.get("exif")), icc=img.display_icc(),
-                                  dpi=img.metadata.get("dpi"), level=opts.get("level", LEVEL)))
+                                  dpi=img.metadata.get("dpi"), level=level))

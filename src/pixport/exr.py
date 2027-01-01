@@ -1622,7 +1622,7 @@ def _attr_bytes(name: str, typ: str, value: bytes) -> bytes:
     return name.encode() + b"\0" + typ.encode() + b"\0" + struct.pack("<i", len(value)) + value
 
 
-def write(img: Image, path: Path, compression: str = "zip", pixel_type: str = "half", level: int = 6, **_options) -> None:
+def write(img: Image, path: Path, compression: str = "zip", pixel_type: str = "half", level: int = 6) -> None:
     """Writes img as a single-part scanline EXR: ``compression`` "zip" (default), "piz", "zips" or
     "none"; ``pixel_type`` "half" (default) or "float"; ``level`` is zlib's effort for ZIP. sRGB
     pictures are turned linear; colour is stored premultiplied by alpha, as EXR expects."""

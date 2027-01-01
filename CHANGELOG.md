@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2027-01-01
+
+- `pixport.write()` now names misspelled or unsupported options in a `PixportError` before writing the file.
+
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
 ### Added

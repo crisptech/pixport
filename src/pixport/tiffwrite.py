@@ -171,12 +171,13 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
     return b"II*\0" + struct.pack("<I", 8) + b"".join(ifd) + b"".join(blobs) + camera_ifd + b"".join(strips)
 
 
-def write(img: Image, path: Path, bits: int | None = None, **opts) -> None:
+def write(img: Image, path: Path, bits: int | None = None, *, exposure: float = 0.0,
+          tonemap: str = "clip", level: int = 6) -> None:
     if bits is None:
         bits = 16 if img.transfer == "linear" or img.metadata.get("bits", 8) > 8 else 8
-    px = img.to_srgb(bits=bits, exposure=opts.get("exposure", 0.0), tonemap=opts.get("tonemap", "clip"))
+    px = img.to_srgb(bits=bits, exposure=exposure, tonemap=tonemap)
     md = img.metadata
     text = {271: str(md.get("make", "") or ""), 272: str(md.get("model", "") or ""),
             306: str(md.get("datetime", "") or ""), 305: "pixport"}
-    Path(path).write_bytes(encode(px, icc=img.display_icc(), text=text, level=opts.get("level", 6),
+    Path(path).write_bytes(encode(px, icc=img.display_icc(), text=text, level=level,
                                  dpi=md.get("dpi"), exif=md.get("exif")))
