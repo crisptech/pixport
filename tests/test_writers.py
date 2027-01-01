@@ -142,6 +142,18 @@ def test_write_picks_16_bits_for_high_bit_pictures(tmp_path):
     assert read_tiff((tmp_path / "b.tif").read_bytes())[0].dtype == np.uint8
 
 
+@pytest.mark.parametrize("ext", ["png", "tif"])
+@pytest.mark.parametrize("shape", [(0, 4, 3), (4, 0, 3)])
+def test_write_rejects_empty_pictures(tmp_path, ext, shape):
+    path = tmp_path / f"empty.{ext}"
+    img = pixport.Image(np.zeros(shape, np.float32))
+
+    with pytest.raises(pixport.PixportError, match="^Can't write an empty picture$"):
+        pixport.write(img, path)
+
+    assert not path.exists()
+
+
 def test_png_filters_are_the_same_both_ways():
     """pixport-native's Paeth filter gives the bytes NumPy's does; every filter decodes back."""
     from pixport import _accel

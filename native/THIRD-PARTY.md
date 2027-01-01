@@ -2,8 +2,9 @@
 
 pixport-native is MIT-licensed (see LICENSE). Its wheels also contain the code below, compiled in
 statically. Anyone shipping the wheel (or a program built around it) ships these licenses with it.
-Every license file named here is inside the source package it comes from, at the version given. Copies of the C and C++ ones are
-in `licenses/`, and the wheel carries them (with this file) in its `.dist-info/licenses` folder.
+Every license file named here is inside the source package it comes from, at the version given. The wheel carries
+them all (with this file) in its `.dist-info/licenses` folder: the C and C++ ones and a few others are kept in `licenses/`, and
+`tools/licenses.py` adds the other Rust crates' from their packages before a release is built.
 
 ## C and C++: JPEG XL
 

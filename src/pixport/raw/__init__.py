@@ -56,6 +56,7 @@ def decode(path: Path, fmt: str) -> RawData:
     return mod.decode(path, fmt)
 
 
-def read(path: Path, fmt: str = "dng", **options) -> Image:
+def read(path: Path, fmt: str = "dng", half: bool = False, white_balance: str = "camera",
+         tone: str = "magick", bright: float = 1.0) -> Image:
     from .develop import develop
-    return develop(decode(path, fmt), **options)
+    return develop(decode(path, fmt), half=half, white_balance=white_balance, tone=tone, bright=bright)

@@ -135,13 +135,15 @@ def _auto_wb(mosaic: np.ndarray, colour: np.ndarray, white: float) -> tuple[floa
 
 
 def develop(raw: RawData, half: bool = False, white_balance: str = "camera", tone: str = "magick",
-            bright: float = 1.0) -> Image:
+            bright: float = 1.0, gain: float | None = None) -> Image:
     """The picture in ``raw``, as a linear-light :class:`Image` in sRGB primaries.
 
     ``half``: a half-size picture without demosaicing (each 2x2 block becomes one pixel), much
-    quicker. ``white_balance``: ``"camera"`` (as shot), ``"daylight"`` or ``"auto"`` (grey
+    quicker; a picture under two rows or columns stays full size. ``white_balance``: ``"camera"`` (as shot), ``"daylight"`` or ``"auto"`` (grey
     world). ``tone``: ``"magick"``, ``"auto"`` or ``"linear"`` (see the module notes);
-    ``bright`` scales the exposure."""
+    ``bright`` scales the exposure. The automatic brightness is in the picture's
+    ``metadata["gain"]`` (what green was multiplied by); ``gain`` sets it instead, so that another white
+    balance leaves a picture as bright as it was."""
     if tone not in ("magick", "auto", "linear"):
         raise PixportError(f"Unknown tone {tone!r}")
     if raw.cfa is None and raw.linear is None:
@@ -153,6 +155,8 @@ def develop(raw: RawData, half: bool = False, white_balance: str = "camera", ton
     h, w = min(int(h), full_h - top), min(int(w), full_w - left)
     if h < 1 or w < 1:
         raise PixportError("The RAW file's crop is empty")
+    if h < 2 or w < 2:
+        half = False  # half of one row or column is nothing: such a picture stays full size
     white = float(raw.white)
     md = dict(raw.metadata)
     wb = raw.wb
@@ -229,6 +233,9 @@ def develop(raw: RawData, half: bool = False, white_balance: str = "camera", ton
         sample = _matrix(rgb[::4, ::4] if rgb.shape[0] * rgb.shape[1] > 2_000_000 else rgb, m)
         lvl = max(float(np.percentile(np.maximum(sample[:, :, c], 0), 99.0)) for c in range(3))
         lvl = max(lvl, 256 / 65535)
+        if gain is not None:
+            lvl = float(mul[1]) / gain
+        md["gain"] = float(mul[1]) / lvl
         rgb = _matrix(rgb, m * np.float32(bright / lvl))
         if tone == "magick":
             # the BT.709 curve through a 16-bit table; the values are then display-ready sRGB

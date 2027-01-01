@@ -8,14 +8,22 @@
 use pyo3::prelude::*;
 
 mod exr;
+mod filters;
+mod follow;
 mod hdr;
+mod heif;
+pub mod hevc;
 mod jxl;
+mod packbits;
+mod paint;
 mod png;
 mod raw_cr3;
 mod raw_demosaic;
 mod raw_fuji;
 mod raw_huff;
 mod raw_maker;
+mod retouch;
+mod selection;
 mod xcf;
 
 /// A pixport.PixportError carrying msg.
@@ -45,9 +53,13 @@ pub fn raise(py: Python<'_>, d: Damage) -> PyErr {
 #[pymodule]
 fn pixport_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
-    // registrations: one line per function, grouped by format (raw, exr, xcf, jxl)
+    // registrations: one line per function, grouped by format (raw, exr, xcf, jxl, heif)
+    m.add_class::<paint::py::PyCanvas>()?;
     m.add_function(wrap_pyfunction!(png::png_paeth, m)?)?;
     m.add_function(wrap_pyfunction!(png::png_deflate, m)?)?;
+    m.add_function(wrap_pyfunction!(png::png_decode, m)?)?;
+    m.add_function(wrap_pyfunction!(packbits::packbits_pack, m)?)?;
+    m.add_function(wrap_pyfunction!(packbits::packbits_unpack, m)?)?;
     m.add_function(wrap_pyfunction!(raw_cr3::crx_band, m)?)?;
     m.add_function(wrap_pyfunction!(raw_cr3::crx_qp, m)?)?;
     m.add_function(wrap_pyfunction!(raw_fuji::fuji_strip, m)?)?;
@@ -74,5 +86,47 @@ fn pixport_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(jxl::jxl_encode, m)?)?;
     m.add_function(wrap_pyfunction!(jxl::jxl_from_jpeg, m)?)?;
     m.add_function(wrap_pyfunction!(jxl::jxl_version, m)?)?;
+    m.add_function(wrap_pyfunction!(heif::hevc_decode_stream, m)?)?;
+    m.add_function(wrap_pyfunction!(heif::heif_decode, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_gaussian, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_box, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_motion, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_radial, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_unsharp, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_high_pass, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_median, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_dust, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_surface, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_noise, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_reduce_noise, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_mosaic, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_emboss, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_find_edges, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_offset, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_vignette, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_distort, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_fringe, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_resample, m)?)?;
+    m.add_function(wrap_pyfunction!(filters::filter_transform, m)?)?;
+    m.add_class::<follow::Pyramid>()?;
+    m.add_function(wrap_pyfunction!(retouch::retouch_displace, m)?)?;
+    m.add_function(wrap_pyfunction!(retouch::retouch_fill, m)?)?;
+    m.add_function(wrap_pyfunction!(retouch::retouch_even, m)?)?;
+    m.add_function(wrap_pyfunction!(retouch::retouch_plain, m)?)?;
+    m.add_function(wrap_pyfunction!(retouch::retouch_rough, m)?)?;
+    m.add_function(wrap_pyfunction!(retouch::retouch_push, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_polygon, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_ellipse, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_rectangle, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_flood, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_colour_range, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_grow, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_shrink, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_border, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_feather, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_smooth, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_outline, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_quick, m)?)?;
+    m.add_function(wrap_pyfunction!(selection::select_refine, m)?)?;
     Ok(())
 }

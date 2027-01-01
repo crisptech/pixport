@@ -1,9 +1,9 @@
 [package]
 name = "pixport-native"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
-authors = ["Pure Tech"]
+authors = ["Crisp Tech"]
 description = "Compiled decoders for pixport (optional, except for JPEG XL)"
 publish = false
 

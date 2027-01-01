@@ -1,4 +1,4 @@
-"""pixport: camera RAW, GIMP XCF, OpenEXR, Radiance HDR and JPEG XL pictures in Python with NumPy.
+"""pixport: camera RAW, GIMP XCF, OpenEXR, Radiance HDR, JPEG XL and HEIC pictures in Python with NumPy.
 
     import pixport
     img = pixport.read("photo.cr3")          # an Image: pixels as a NumPy array, plus metadata
@@ -7,7 +7,8 @@
 
 Formats (``pixport.formats()``): RAW from Canon (CR2, CR3), Nikon (NEF), Sony (ARW), Olympus/OM
 (ORF), Panasonic (RW2), Fujifilm (RAF, Bayer and X-Trans), Pentax (PEF) and any DNG; GIMP's XCF
-(layers composited as GIMP shows them); OpenEXR; Radiance HDR; JPEG XL.
+(layers composited as GIMP shows them); OpenEXR; Radiance HDR; JPEG XL; HEIF / HEIC (read with
+pixport-native's own HEVC decoder; ``pixport.heif.register_pillow()`` lets PIL.Image.open use it).
 
 Colours (``pixport.colour``): the copy formats of a colour picker, harmonies, CIE Lab, CIEDE2000, WCAG
 contrast, and 32,502 named colours with the perceptually nearest name (``pixport.colour.names``).
@@ -15,7 +16,7 @@ contrast, and 32,502 named colours with the perceptually nearest name (``pixport
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 import importlib
 from typing import TYPE_CHECKING

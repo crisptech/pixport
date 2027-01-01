@@ -17,3 +17,4 @@ scratch/
 native/target/
 corpus/
 *.exr.tmp
+work/

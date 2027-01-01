@@ -929,8 +929,8 @@ def _b44_exp_table() -> np.ndarray:
     exp(x / 8): back to x = 8 ln(y). Zero, negative and non-finite codes become 0."""
     global _EXP_TABLE
     if _EXP_TABLE is None:
-        h = np.arange(65536, dtype=np.uint32).astype(np.uint16).view(np.float16).astype(np.float64)
         with np.errstate(divide="ignore", invalid="ignore"):
+            h = np.arange(65536, dtype=np.uint32).astype(np.uint16).view(np.float16).astype(np.float64)
             v = np.where(np.isfinite(h) & (h > 0), 8.0 * np.log(np.where(h > 0, h, 1.0)), 0.0)
         _EXP_TABLE = v.astype(np.float16).view(np.uint16)
     return _EXP_TABLE
@@ -1045,9 +1045,9 @@ def _dwa_to_linear() -> np.ndarray:
     global _DWA_LINEAR
     if _DWA_LINEAR is None:
         bits = np.arange(65536, dtype=np.uint32).astype(np.uint16)
-        h = bits.view(np.float16).astype(np.float32)
-        a = np.abs(h)
         with np.errstate(over="ignore", invalid="ignore"):
+            h = bits.view(np.float16).astype(np.float32)
+            a = np.abs(h)
             v = np.where(a <= 1, np.power(a, np.float32(2.2)), np.exp(np.float32(2.2) * (a - np.float32(1))))
             v = np.where(np.isfinite(h), np.where(h < 0, -v, v), np.float32(0)).astype(np.float16)
         _DWA_LINEAR = v.view(np.uint16)
@@ -1158,7 +1158,8 @@ def _dwa_lossy(chans: list, ac: np.ndarray, ac_pos: int, dc: np.ndarray, dc_pos:
         cf = coefs[k]
         cf[:, 0] = dc[dc_pos + k * nb: dc_pos + (k + 1) * nb]
         z = np.zeros((nb, 64), np.float32)
-        z[:, _ZIGZAG] = cf.view(np.float16).astype(np.float32)
+        with np.errstate(invalid="ignore"):
+            z[:, _ZIGZAG] = cf.view(np.float16).astype(np.float32)
         samples.append(idct8x8(z.reshape(nb, 8, 8), lasts[k] == 0))
     dc_pos += ncomp * nb
     if csc:
@@ -1507,7 +1508,8 @@ def read(path: Path, fmt: str = "exr", part: int | None = None, **_options) -> I
     def full(name):
         a = planes[name]
         c = next(ch for ch in p.channels if ch.name == name)
-        a = a.astype(np.float32)
+        with np.errstate(invalid="ignore"):
+            a = a.astype(np.float32)
         if c.xs == 1 and c.ys == 1:
             return a
         if c.xs == 2 and c.ys == 2 and name in (chans.get("RY"), chans.get("BY")):
