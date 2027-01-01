@@ -127,7 +127,7 @@ def encode(img: Image, quality: float = DEFAULT_QUALITY, lossless: bool = False,
 
 
 def write(img: Image, path: str | os.PathLike, quality: float = DEFAULT_QUALITY, lossless: bool = False,
-          distance: float | None = None, effort: int = DEFAULT_EFFORT, **_options) -> None:
+          distance: float | None = None, effort: int = DEFAULT_EFFORT) -> None:
     """Encode img to a .jxl file (the options are ``encode``'s)."""
     Path(path).write_bytes(encode(img, quality=quality, lossless=lossless, distance=distance, effort=effort))
 

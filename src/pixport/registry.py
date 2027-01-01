@@ -111,15 +111,15 @@ def _is_dng(path: Path, little: bool) -> bool:
     return any(struct.unpack_from(e + "H", entries, i)[0] == 50706 for i in range(0, len(entries) - 11, 12))
 
 
-def _check_options(reader, options: dict, fmt: str) -> None:
-    """Reject keyword arguments the reader does not accept, by name.
+def _check_options(codec, options: dict, fmt: str) -> None:
+    """Reject keyword arguments the reader or writer does not accept, by name.
 
     Readers that take \'**_options\' accept anything and are left alone; readers with
     explicit parameters get their options checked, so a typo like `hlaf=True` is reported
     as an unknown option instead of surfacing as a damaged file.
     """
     try:
-        params = inspect.signature(reader).parameters
+        params = inspect.signature(codec).parameters
     except (TypeError, ValueError):
         return
     if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
@@ -158,7 +158,7 @@ def read(path: str | os.PathLike, fmt: str | None = None, max_pixels: int | None
 
 
 def write(img: Image, path: str | os.PathLike, fmt: str | None = None, **options) -> None:
-    """Encode a picture as EXR, HDR or JPEG XL (from the extension unless ``fmt`` is given)."""
+    """Encode a picture as EXR, HDR, JPEG XL, PNG or TIFF (from the extension unless ``fmt`` is given)."""
     fmt = (fmt or Path(path).suffix.lstrip(".")).lower()
     entry = FORMATS.get(fmt)
     if entry is None or not entry[3]:
@@ -166,7 +166,9 @@ def write(img: Image, path: str | os.PathLike, fmt: str | None = None, **options
     if 0 in img.pixels.shape[:2]:
         raise PixportError("Can't write an empty picture")
     try:
-        _module(entry[0]).write(img, Path(path), **options)
+        writer = _module(entry[0]).write
+        _check_options(writer, options, fmt)
+        writer(img, Path(path), **options)
     except PixportError:
         raise
     except OSError as e:
