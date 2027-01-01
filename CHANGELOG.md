@@ -2,9 +2,11 @@
 
 Newest first.
 
-## 2027-01-01
+## Unreleased
 
-- EXR output keeps comments and owner. When copying EXR to EXR, the command line reports missing channel names and skipped parts.
+### Fixed
+
+- EXR files written from EXR files keep their comments and owner, and the command line names the channels and parts it leaves out. Contributed by [@helmipradita](https://github.com/helmipradita) in [#33](https://github.com/crisptech/pixport/pull/33).
 
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
