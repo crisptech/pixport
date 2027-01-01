@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2027-01-01
+
+- EXR output keeps comments and owner. When copying EXR to EXR, the command line reports missing channel names and skipped parts.
+
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
 ### Added
