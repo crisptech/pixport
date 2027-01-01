@@ -62,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
             write(img, dst, bits=a.bits, exposure=a.exposure or 0.0)
         elif own:
             write(img, dst)
+            if ext == "hdr" and img.has_alpha:
+                print("pixport: dropped alpha channel for HDR output", file=sys.stderr)
         else:
             pil = img.to_pil(bits=a.bits or 8, exposure=a.exposure or 0.0)
             icc = img.display_icc() if ext in ("jpg", "jpeg", "webp") else None

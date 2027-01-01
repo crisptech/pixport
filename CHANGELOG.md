@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2027-01-01
+
+### Fixed
+
+- The `pixport` command now warns when a successful Radiance HDR export discards an alpha channel, without changing how the pixels are written or applying a background.
+
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
 ### Added
