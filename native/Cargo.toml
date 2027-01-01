@@ -25,6 +25,10 @@ jpegxl-src = "=0.12.0"
 extension-module = ["pyo3/extension-module"]
 default = ["extension-module"]
 
+# tables indexed by the number the standard gives them read better with it than with iterators
+[lints.clippy]
+needless_range_loop = "allow"
+
 [profile.release]
 lto = true
 codegen-units = 1

@@ -202,7 +202,7 @@ def test_the_table_has_every_name():
 
 def test_a_named_colour_is_its_own_nearest():
     got = names.nearest((255, 0, 0))
-    assert got.hex == "#FF0000" and got.delta_e == 0
+    assert got.hex == "#FF0000" and got.delta_e < 1e-9  # not quite 0 on every processor
     assert "red" in [n.name for n in names.named("#ff0000")]
     assert [n.name for n in names.named((0, 128, 128)) if n.source == "css"] == ["teal"]
 
