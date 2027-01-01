@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="bits per channel for PNG/TIFF (default: 16 for RAW, EXR, HDR and high-bit XCF, else 8)")
     ap.add_argument("--exposure", type=float,
                     help="stops brighter (+) or darker (-) for linear input when writing PNG, TIFF or via Pillow")
+    ap.add_argument("--quality", type=int, help="encoding quality from 1 to 100 for JPEG, WebP or JPEG XL")
     ap.add_argument("--background", default="white",
                     help="background color for transparent JPEG output (default: white)")
     ap.add_argument("--formats", action="store_true", help="list the formats and exit")
@@ -52,6 +53,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"pixport: {a.src} and {a.dst} are the same file", file=sys.stderr)
             return 2
         ext = dst.suffix.lower().lstrip(".")
+        if a.quality is not None:
+            if not 1 <= a.quality <= 100:
+                raise PixportError("--quality must be between 1 and 100")
+            if ext not in ("jpg", "jpeg", "webp", "jxl"):
+                raise PixportError(f"--quality is not supported for {ext.upper()} output")
         own = ext not in ("png", "tif", "tiff") and ext in {k for k, v in formats().items() if v["write"]}
         if own and a.exposure is not None:  # checked before reading: decoding a big picture takes a while
             raise PixportError(f"--exposure is not supported for {ext.upper()} output")
@@ -61,7 +67,10 @@ def main(argv: list[str] | None = None) -> int:
         if ext in ("png", "tif", "tiff"):
             write(img, dst, bits=a.bits, exposure=a.exposure or 0.0)
         elif own:
-            write(img, dst)
+            if a.quality is None:
+                write(img, dst)
+            else:
+                write(img, dst, quality=a.quality)
             if ext == "exr" and img.format == "exr":
                 names = set("RGB" if img.channels >= 3 else "Y")
                 if img.has_alpha:
@@ -98,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
                     if gray_profile:
                         icc = None  # An RGB JPEG cannot use the source's gray profile.
             save_options = {}
+            if a.quality is not None:
+                save_options["quality"] = a.quality
             if ext in ("jpg", "jpeg", "webp"):
                 if icc:
                     save_options["icc_profile"] = icc

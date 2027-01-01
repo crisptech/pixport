@@ -4,6 +4,10 @@ Newest first.
 
 ## Unreleased
 
+### Added
+
+- The command line takes `--quality` for JPEG, WebP and JPEG XL. Contributed by [@Ankitkumar1141](https://github.com/Ankitkumar1141) in [#40](https://github.com/crisptech/pixport/pull/40).
+
 ### Fixed
 
 - EXR files written from EXR files keep their comments and owner, and the command line names the channels and parts it leaves out. Contributed by [@helmipradita](https://github.com/helmipradita) in [#33](https://github.com/crisptech/pixport/pull/33).
