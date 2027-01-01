@@ -2,9 +2,11 @@
 
 Newest first.
 
-## 2027-01-01
+## Unreleased
 
-- `pixport.write()` now names misspelled or unsupported options in a `PixportError` before writing the file.
+### Fixed
+
+- `pixport.write()` names an option the format doesn't know in a `PixportError`, before anything is written, instead of ignoring it. Contributed by [@SatyaA27](https://github.com/SatyaA27) in [#42](https://github.com/crisptech/pixport/pull/42).
 
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
