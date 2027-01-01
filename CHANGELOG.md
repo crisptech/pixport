@@ -2,6 +2,12 @@
 
 Newest first.
 
+## Unreleased
+
+### Added
+
+- The command line takes `--quality` for JPEG, WebP and JPEG XL. Contributed by [@Ankitkumar1141](https://github.com/Ankitkumar1141) in [#40](https://github.com/crisptech/pixport/pull/40).
+
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
 ### Added
