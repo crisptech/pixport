@@ -1,10 +1,12 @@
 """Gaps filled from what is round them, and pixels pushed about."""
+import os
+
 import numpy as np
-import pixport_native
 import pytest
 
-if not hasattr(pixport_native, "retouch_fill"):
-    pytest.skip("the native module here has no retouching", allow_module_level=True)
+pixport_native = pytest.importorskip("pixport_native")
+if not hasattr(pixport_native, "retouch_fill") or os.environ.get("PIXPORT_PURE"):
+    pytest.skip("no native module with retouching, or switched off", allow_module_level=True)
 
 from pixport import retouch
 
