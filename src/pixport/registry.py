@@ -32,6 +32,9 @@ FORMATS: dict[str, tuple[str, str, bool, bool]] = {
     "exr": ("exr", "OpenEXR", True, True),
     "hdr": ("hdr", "Radiance HDR (RGBE)", True, True),
     "jxl": ("jxl", "JPEG XL", True, True),
+    "heic": ("heif", "HEIF / HEIC (HEVC pictures)", True, False),
+    "heif": ("heif", "HEIF / HEIC (HEVC pictures)", True, False),
+    "hif": ("heif", "HEIF / HEIC (HEVC pictures)", True, False),
     "png": ("png", "PNG (8 or 16 bits)", False, True),
     "tiff": ("tiffwrite", "TIFF (8 or 16 bits)", False, True),
     "tif": ("tiffwrite", "TIFF (8 or 16 bits)", False, True),
@@ -67,6 +70,8 @@ def detect(path: str | os.PathLike) -> str:
         return "jxl"
     if head[4:12] == b"ftypcrx ":
         return "cr3"
+    if _is_heif(head):
+        return "heic"
     if head[:16] == b"FUJIFILMCCD-RAW ":
         return "raf"
     if head[:4] in (b"IIRO", b"IIRS", b"MMOR"):
@@ -84,6 +89,12 @@ def detect(path: str | os.PathLike) -> str:
     if ext in FORMATS:
         return ext
     raise PixportError(f"{p.name} isn't a picture pixport reads")
+
+
+def _is_heif(head: bytes) -> bool:
+    from .heif import is_heif
+
+    return is_heif(head)
 
 
 def _is_dng(path: Path, little: bool) -> bool:

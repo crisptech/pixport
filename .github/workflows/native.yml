@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: the license texts of the crates in the wheel
+        run: python native/tools/licenses.py
       # build.rs compiles libjxl (JPEG XL) from source: CMake and a C++17 compiler. The runners
       # have both; the manylinux containers get CMake from pip if theirs is missing. macOS 10.15
       # is the oldest whose C++ library has what libjxl uses.
@@ -72,6 +74,9 @@ jobs:
           merge-multiple: true
       - run: python -m pip install -e ".[dev]"
       - run: python -m pip install --no-index --find-links wheels pixport-native
+      - name: every linked crate's license is in the wheel
+        shell: bash
+        run: python -c "import importlib.metadata as m; f = [str(x) for x in m.files('pixport-native')]; w = [c for c in ('ndarray', 'num-complex', 'num-integer', 'num-traits', 'matrixmultiply', 'rawpointer', 'rustc-hash', 'numpy', 'pyo3', 'libdeflater', 'libjxl') if not any('/licenses/' in x and '/' + c + '-' in x for x in f)]; print(len(f), 'files; without a license:', w); raise SystemExit(bool(w))"
       - name: the tests, with the compiled decoders
         run: python -m pytest -q
       - name: the tests, with NumPy only

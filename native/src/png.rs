@@ -3,12 +3,14 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use libdeflater::{Adler32, CompressionLvl, Compressor};
+use libdeflater::{Adler32, CompressionLvl, Compressor, Decompressor};
+use numpy::{Element, PyArray3, PyArrayMethods};
 use pyo3::prelude::*;
 use pyo3::pybacked::PyBackedBytes;
 use pyo3::types::PyBytes;
 
-use crate::{raise, Damage};
+use crate::filters::par_rows;
+use crate::{raise, Damage, Res};
 
 #[inline]
 fn predict(a: u8, b: u8, c: u8) -> u8 {
@@ -44,6 +46,169 @@ pub fn png_paeth<'py>(py: Python<'py>, rows: PyBackedBytes, prev: PyBackedBytes,
         out
     });
     Ok(PyBytes::new(py, &out))
+}
+
+// ---- reading
+
+/// One row's filter taken off again, `up` being the finished row above. B: the bytes of a pixel.
+fn restore<const B: usize>(kind: u8, row: &mut [u8], up: &[u8]) -> Res<()> {
+    match kind {
+        0 => {}
+        1 => {
+            let mut left = [0u8; B];
+            for p in row.as_chunks_mut::<B>().0 {
+                left = std::array::from_fn(|i| p[i].wrapping_add(left[i]));
+                *p = left;
+            }
+        }
+        2 => row.iter_mut().zip(up).for_each(|(v, u)| *v = v.wrapping_add(*u)),
+        3 => {
+            let mut left = [0u8; B];
+            for (p, u) in row.as_chunks_mut::<B>().0.iter_mut().zip(up.as_chunks::<B>().0) {
+                left = std::array::from_fn(|i| p[i].wrapping_add(((left[i] as u16 + u[i] as u16) / 2) as u8));
+                *p = left;
+            }
+        }
+        4 => unpaeth::<B>(row, up),
+        _ => return Err(Damage::new("The PNG has a row with an unknown filter")),
+    }
+    Ok(())
+}
+
+/// Paeth's filter taken off. Each pixel needs the one before it, so only a pixel's own bytes go side by side.
+#[cfg(target_arch = "x86_64")]
+fn unpaeth<const B: usize>(row: &mut [u8], up: &[u8]) {
+    use std::arch::x86_64::*;
+    let widened = |p: &[u8; B]| {
+        let mut v = [0u8; 16];
+        v[..B].copy_from_slice(p);
+        // Safety: 16 bytes are read from 16; SSE2 is there on every x86-64
+        unsafe { _mm_unpacklo_epi8(_mm_loadl_epi64(v.as_ptr().cast()), _mm_setzero_si128()) }
+    };
+    // Safety: as above, and nothing else here touches memory but the store into 16 bytes of its own
+    unsafe {
+        let size = |v: __m128i| _mm_max_epi16(v, _mm_sub_epi16(_mm_setzero_si128(), v));
+        let pick = |m: __m128i, y: __m128i, n: __m128i| _mm_or_si128(_mm_and_si128(m, y), _mm_andnot_si128(m, n));
+        let (mut a, mut c) = (_mm_setzero_si128(), _mm_setzero_si128());
+        for (p, u) in row.as_chunks_mut::<B>().0.iter_mut().zip(up.as_chunks::<B>().0) {
+            let b = widened(u);
+            let (pa, pb) = (_mm_sub_epi16(b, c), _mm_sub_epi16(a, c));
+            let pc = size(_mm_add_epi16(pa, pb));
+            let (pa, pb) = (size(pa), size(pb));
+            let least = _mm_min_epi16(_mm_min_epi16(pa, pb), pc);
+            let guess = pick(_mm_cmpeq_epi16(pa, least), a, pick(_mm_cmpeq_epi16(pb, least), b, c));
+            a = _mm_and_si128(_mm_add_epi16(widened(p), guess), _mm_set1_epi16(255));
+            c = b;
+            let mut out = [0u8; 16];
+            _mm_storeu_si128(out.as_mut_ptr().cast(), _mm_packus_epi16(a, a));
+            p.copy_from_slice(&out[..B]);
+        }
+    }
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn unpaeth<const B: usize>(row: &mut [u8], up: &[u8]) {
+    let (mut a, mut c) = ([0u8; B], [0u8; B]);
+    for (p, u) in row.as_chunks_mut::<B>().0.iter_mut().zip(up.as_chunks::<B>().0) {
+        a = std::array::from_fn(|i| p[i].wrapping_add(predict(a[i], u[i], c[i])));
+        c = *u;
+        *p = a;
+    }
+}
+
+fn restored<const B: usize>(raw: &mut [u8], stride: usize) -> Res<()> {
+    let above = vec![0u8; stride];
+    let mut up: &[u8] = &above;
+    for line in raw.chunks_exact_mut(stride + 1) {
+        let (kind, row) = line.split_first_mut().expect("a filter byte");
+        restore::<B>(*kind, row, up)?;
+        up = row;
+    }
+    Ok(())
+}
+
+/// Samples of a PNG as they are kept here.
+trait Deep: Element + Copy + Default + Send {
+    const FULL: Self;
+    fn at(p: &[u8], i: usize) -> Self;
+}
+impl Deep for u8 {
+    const FULL: u8 = 255;
+    #[inline(always)]
+    fn at(p: &[u8], i: usize) -> u8 {
+        p[i]
+    }
+}
+impl Deep for u16 {
+    const FULL: u16 = 65535;
+    #[inline(always)]
+    fn at(p: &[u8], i: usize) -> u16 {
+        u16::from_be_bytes([p[i * 2], p[i * 2 + 1]])
+    }
+}
+
+fn opened<'py, S: Deep>(py: Python<'py>, z: &[u8], w: usize, h: usize, ch: usize) -> PyResult<Bound<'py, PyAny>> {
+    let stride = w * ch * std::mem::size_of::<S>();
+    let raw = py
+        .detach(|| {
+            let mut raw = Vec::new();
+            raw.try_reserve_exact((stride + 1) * h).map_err(|_| Damage::new("There is no room for this PNG"))?;
+            raw.resize((stride + 1) * h, 0u8);
+            let n = Decompressor::new().zlib_decompress(z, &mut raw).map_err(|_| Damage::new("The PNG's data is damaged"))?;
+            if n != raw.len() {
+                return Err(Damage::new("The PNG's data is cut short"));
+            }
+            match ch * std::mem::size_of::<S>() {
+                1 => restored::<1>(&mut raw, stride),
+                2 => restored::<2>(&mut raw, stride),
+                3 => restored::<3>(&mut raw, stride),
+                4 => restored::<4>(&mut raw, stride),
+                6 => restored::<6>(&mut raw, stride),
+                _ => restored::<8>(&mut raw, stride),
+            }?;
+            Ok(raw)
+        })
+        .map_err(|d| raise(py, d))?;
+    let a = PyArray3::<S>::zeros(py, [h, w, 4], false);
+    // Safety: the array was just made and nobody else has it
+    let out = unsafe { a.as_slice_mut() }.map_err(|_| raise(py, Damage::new("no room for the pixels")))?;
+    py.detach(|| {
+        par_rows(out, w * 4, 0, |y0, rows| {
+            for (y, row) in rows.chunks_exact_mut(w * 4).enumerate() {
+                let from = (y0 + y) * (stride + 1) + 1;
+                let p = &raw[from..from + stride];
+                for (x, o) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    *o = match ch {
+                        1 => [S::at(p, x), S::at(p, x), S::at(p, x), S::FULL],
+                        2 => [S::at(p, x * 2), S::at(p, x * 2), S::at(p, x * 2), S::at(p, x * 2 + 1)],
+                        3 => [S::at(p, x * 3), S::at(p, x * 3 + 1), S::at(p, x * 3 + 2), S::FULL],
+                        _ => [S::at(p, x * 4), S::at(p, x * 4 + 1), S::at(p, x * 4 + 2), S::at(p, x * 4 + 3)],
+                    };
+                }
+            }
+        })
+    });
+    Ok(a.into_any())
+}
+
+/// The picture of a PNG that has no palette and isn't interlaced, from its joined IDAT data: `channels` as they are in
+/// the file (1 grey, 2 with alpha, 3 colour, 4 with alpha), `bits` 8 or 16. Out come red, green, blue and alpha.
+#[pyfunction]
+pub fn png_decode<'py>(py: Python<'py>, data: PyBackedBytes, width: usize, height: usize, channels: usize, bits: usize) -> PyResult<Bound<'py, PyAny>> {
+    let most = 1usize << 31;
+    if !(1..=4).contains(&channels) || !matches!(bits, 8 | 16) || !(1..most).contains(&width) || !(1..most).contains(&height) {
+        return Err(raise(py, Damage::new("not a size a PNG can have")));
+    }
+    // deflate can't make more than about 1032 bytes of one: no room is made for a file that only claims to be big
+    let size = (width * channels * bits / 8 + 1).checked_mul(height).filter(|n| *n / 1032 <= data.len() + 1);
+    if size.is_none() {
+        return Err(raise(py, Damage::new("The PNG's data is cut short")));
+    }
+    if bits == 8 {
+        opened::<u8>(py, &data, width, height, channels)
+    } else {
+        opened::<u16>(py, &data, width, height, channels)
+    }
 }
 
 // ---- packing

@@ -1,9 +1,9 @@
 [package]
 name = "pixport-native"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
-authors = ["Pure Tech"]
+authors = ["Crisp Tech"]
 description = "Compiled decoders for pixport (optional, except for JPEG XL)"
 publish = false
 
@@ -24,6 +24,10 @@ jpegxl-src = "=0.12.0"
 [features]
 extension-module = ["pyo3/extension-module"]
 default = ["extension-module"]
+
+# tables indexed by the number the standard gives them read better with it than with iterators
+[lints.clippy]
+needless_range_loop = "allow"
 
 [profile.release]
 lto = true

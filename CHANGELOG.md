@@ -4,21 +4,45 @@ Newest first.
 
 ## Unreleased
 
-- **Fixed: Radiance HDR output keeps exposure and colour correction metadata** without altering the stored pixel values.
+### Fixed
 
-- **Fixed: reading OpenEXR images on ARM Linux and macOS** no longer prints an "invalid value encountered in cast" warning, for DWA, B44 and the other codecs. Contributed by [@friedman-max](https://github.com/friedman-max) in [#28](https://github.com/crisptech/pixport/pull/28).
-- **JPEG output from the command line flattens transparency** onto white by default, or onto a color set with `--background`. The command reports when it flattens a picture. Grayscale JPEGs keep their grayscale color profile when the background is neutral. Contributed by [@friedman-max](https://github.com/friedman-max) in [#27](https://github.com/crisptech/pixport/pull/27).
-- **Fixed: `half=True` on a RAW picture one row or one column in size** no longer says the file "looks damaged". Half of one row is no rows, so such a picture is developed at full size. Contributed by [@dongheun89](https://github.com/dongheun89) in [#26](https://github.com/crisptech/pixport/pull/26).
-- **Fixed: JPEG and WebP output keep the colour profile and EXIF.** The ICC profile and upright EXIF are carried over; EXIF bigger than JPEG's 64 KB limit is left out instead of stopping the conversion. Contributed by [@pranavyewale25](https://github.com/pranavyewale25) in [#24](https://github.com/crisptech/pixport/pull/24).
-- **Fixed: `pixport` refuses to overwrite the source file** when given the same path (directly, via relative segments, symlinks, or hard links) as both input and output, exiting with status 2 before reading or modifying it. Contributed by [@helmipradita](https://github.com/helmipradita) in [#23](https://github.com/crisptech/pixport/pull/23).
-- **Fixed: TIFF output keeps the resolution and camera capture metadata**, including unequal horizontal and vertical resolution and exposure time, without changing the developed pixels. Contributed by [@friedman-max](https://github.com/friedman-max) in [#25](https://github.com/crisptech/pixport/pull/25).
-- **Fixed: PNG output keeps the picture's resolution** when its metadata supplies DPI, including separate horizontal and vertical values. Contributed by [@friedman-max](https://github.com/friedman-max) in [#22](https://github.com/crisptech/pixport/pull/22).
-- **Fixed: `Image.to_srgb` now raises `ValueError` for `bits` values other than 8 or 16** instead of silently writing 16-bit output. Contributed by [@victorvlr](https://github.com/victorvlr) in [#19](https://github.com/crisptech/pixport/pull/19).
-- **Fixed: `pixport` now validates `--exposure` and `--bits` before decoding the source picture** (0.053 s instead of 0.398 s on a 23.3 MB, 3000 x 2000 HDR). Contributed by [@5UM-4N](https://github.com/5UM-4N) in [#10](https://github.com/puretechteam/pixport/pull/10).
-- **Fixed: `pixport.write` rejects pictures with zero width or height** before creating an output file. Contributed by [@yuqin-dot](https://github.com/yuqin-dot) in [#20](https://github.com/crisptech/pixport/pull/20).
-- **Fixed: `--exposure` and `--bits` were ignored without a word for EXR, HDR and JPEG XL output.** The command now stops with an error saying which option that output doesn't support, and writes nothing; PNG, TIFF and the Pillow formats are unchanged. Contributed by [@Crazy-ChenMiLin](https://github.com/Crazy-ChenMiLin) in [#7](https://github.com/puretechteam/pixport/pull/7).
-- **Fixed: `pixport.read` now reports an unknown keyword argument by name instead of "looks damaged".** Options are checked against what the reader accepts before the file is opened (e.g. `hlaf=True` is reported as an unknown option, not a damaged DNG). Contributed by [@victorvlr](https://github.com/victorvlr) in [#21](https://github.com/crisptech/pixport/pull/21).
-- **Added: 24-bit floating-point DNG samples are read**, uncompressed or Deflate, with or without the floating-point predictors, in either byte order, from strips or tiles. Contributed by [@jonhsmi](https://github.com/jonhsmi) in [#8](https://github.com/puretechteam/pixport/pull/8).
+- Radiance HDR files written from Radiance HDR files keep their exposure and colour correction lines. The stored pixel values don't change. Contributed by [@Anshieee](https://github.com/Anshieee) in [#31](https://github.com/crisptech/pixport/pull/31).
+
+## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
+
+### Added
+
+- HEIC reading (8-bit and 10-bit 4:2:0 HEVC pictures, as phones take them) with pixport-native's own decoder; `pixport.heif.register_pillow()` for Pillow. AVIF is refused.
+- A 12-megapixel HEIC photo decodes to RGB in 177 ms, where pillow-heif 1.8.1 takes 820.
+- `pixport.paint.Canvas` (needs pixport-native): layers, groups, masks, adjustments, 27 blend modes, brush strokes and undo, at 8, 16 or 32 bits a channel.
+- `pixport.filters` (needs pixport-native): 21 picture filters and the selection tools of a photo editor, on uint8, uint16 and float32 RGBA.
+- `pixport.retouch` (needs pixport-native): `fill_gap` makes up what was removed from a picture, and `displace` moves pixels.
+- `pixport.follow` (needs pixport-native): finds corners in a grey picture and follows them into the next one.
+- `pixport.colour`: nine copy formats, harmonies, CIE Lab, CIEDE2000 and WCAG contrast.
+- `pixport.colour.names`: 32,502 named colours, with the perceptually nearest name of any colour and a search.
+- `develop(..., gain=...)` keeps RAW brightness fixed while the white balance changes.
+- 24-bit floating-point DNG samples are read, uncompressed or Deflate, with or without the floating-point predictors, in either byte order. Contributed by [@jonhsmi](https://github.com/jonhsmi) in [#8](https://github.com/crisptech/pixport/pull/8).
+
+### Changed
+
+- `import pixport` no longer loads NumPy until a picture function is first used.
+- With pixport-native, PNG is unpacked and packed on several threads: a 24-megapixel photo becomes a PNG through Latheport in 1.2 s instead of 5.5, 1.2% larger.
+- Pure Tech is now Crisp Tech. The repository is at [github.com/crisptech/pixport](https://github.com/crisptech/pixport) (old links still lead there); the license and package details say Crisp Tech.
+- JPEG output from the command line flattens transparency onto white or the `--background` color, and says so. Grayscale JPEGs keep their profile when the background is neutral. Contributed by [@friedman-max](https://github.com/friedman-max) in [#27](https://github.com/crisptech/pixport/pull/27).
+
+### Fixed
+
+- `--exposure` and `--bits` are checked before the source picture is decoded. Contributed by [@5UM-4N](https://github.com/5UM-4N) in [#10](https://github.com/crisptech/pixport/pull/10).
+- `--exposure` and `--bits` with EXR, HDR or JPEG XL output were ignored; the command now stops with an error and writes nothing. Contributed by [@Crazy-ChenMiLin](https://github.com/Crazy-ChenMiLin) in [#7](https://github.com/crisptech/pixport/pull/7).
+- Reading OpenEXR images on ARM Linux and macOS no longer prints an "invalid value encountered in cast" warning. Contributed by [@friedman-max](https://github.com/friedman-max) in [#28](https://github.com/crisptech/pixport/pull/28).
+- `half=True` on a RAW picture one row or column in size no longer says the file "looks damaged"; it is developed at full size. Contributed by [@dongheun89](https://github.com/dongheun89) in [#26](https://github.com/crisptech/pixport/pull/26).
+- JPEG and WebP output keep the ICC profile and upright EXIF; EXIF over JPEG's 64 KB limit is left out. Contributed by [@pranavyewale25](https://github.com/pranavyewale25) in [#24](https://github.com/crisptech/pixport/pull/24).
+- `pixport` refuses to overwrite the source file, also through relative paths or links, and exits with status 2. Contributed by [@helmipradita](https://github.com/helmipradita) in [#23](https://github.com/crisptech/pixport/pull/23).
+- TIFF output keeps the resolution and camera capture metadata, including exposure time. Contributed by [@friedman-max](https://github.com/friedman-max) in [#25](https://github.com/crisptech/pixport/pull/25).
+- PNG output keeps the picture's resolution when its metadata supplies DPI. Contributed by [@friedman-max](https://github.com/friedman-max) in [#22](https://github.com/crisptech/pixport/pull/22).
+- `Image.to_srgb` raises `ValueError` for `bits` other than 8 or 16 instead of writing 16-bit output. Contributed by [@victorvlr](https://github.com/victorvlr) in [#19](https://github.com/crisptech/pixport/pull/19).
+- `pixport.write` rejects pictures with zero width or height before creating a file. Contributed by [@yuqin-dot](https://github.com/yuqin-dot) in [#20](https://github.com/crisptech/pixport/pull/20).
+- `pixport.read` reports an unknown keyword argument by name instead of "looks damaged". Contributed by [@victorvlr](https://github.com/victorvlr) in [#21](https://github.com/crisptech/pixport/pull/21).
 
 ## 2026-11-12: pixport 0.2.0, a pixel budget, neutral HDR colours, faster RAW and a hardening pass
 
@@ -51,9 +75,9 @@ Newest first.
 
 ## 2026-11-05: pixport 0.1.0
 
-First release: camera RAW, GIMP XCF, OpenEXR, Radiance HDR and JPEG XL in Python with NumPy, plus PNG and TIFF writing, written to replace ImageMagick in ConvertAll. Measured against ImageMagick 7.1.2 on the same PC:
+First release: camera RAW, GIMP XCF, OpenEXR, Radiance HDR and JPEG XL in Python with NumPy, plus PNG and TIFF writing, written to replace ImageMagick in Latheport. Measured against ImageMagick 7.1.2 on the same PC:
 
-- **Camera RAW** from Canon (CR2 with sRAW and mRAW, CR3 with cRAW), Nikon, Sony (with its medium and small RAW), Olympus and OM System, Panasonic, Fujifilm (Bayer and X-Trans), Pentax and any DNG. 12 photos to 16-bit PNG through ConvertAll: 59.0 s instead of 91.7 s, 1,032 MB instead of 1,054 MB. The sensor values of 70 of 76 files from 11 makers are bit for bit LibRaw's (the other 6 hold full colour, not a mosaic); against ImageMagick's pictures, the median colour difference is ΔE2000 2.08 (none above 4.1).
+- **Camera RAW** from Canon (CR2 with sRAW and mRAW, CR3 with cRAW), Nikon, Sony (with its medium and small RAW), Olympus and OM System, Panasonic, Fujifilm (Bayer and X-Trans), Pentax and any DNG. 12 photos to 16-bit PNG through Latheport: 59.0 s instead of 91.7 s, 1,032 MB instead of 1,054 MB. The sensor values of 70 of 76 files from 11 makers are bit for bit LibRaw's (the other 6 hold full colour, not a mosaic); against ImageMagick's pictures, the median colour difference is ΔE2000 2.08 (none above 4.1).
 - **OpenEXR**, every compression, multi-part and tiled: 251 of 251 parts decode as OpenEXR does; 71 files to PNG in 19.3 s instead of 25.7 s (48 of them faster, the others within 0.4 s; 16 keep their whole picture, four times the pixels ImageMagick writes), and the 14 mipmapped ones ImageMagick can't read are read. Written as ZIP or PIZ, 0.1 to 6.4% smaller than ImageMagick's for the same pixels.
 - **Radiance HDR**: 16 files to PNG in 12.4 s instead of 28.2 s; written 0.8% smaller.
 - **GIMP XCF**, composited in linear light as GIMP 2.10 does: 28 files in 4.5 s instead of 7.1 s, PNGs 13% smaller.

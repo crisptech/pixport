@@ -1,5 +1,5 @@
 """PNG writing, 8 or 16 bits a channel (Pillow can't write 16-bit colour), with the photo's EXIF and
-ICC profile and resolution carried over (eXIf, iCCP and pHYs chunks).
+ICC profile and resolution carried over (eXIf, iCCP and pHYs chunks); and :func:`read`, for the usual kinds of PNG.
 
 Pictures are stored as small as they losslessly go: 16 bits that only hold 8 bits' worth become 8,
 an alpha channel that's opaque everywhere is dropped, grey stays one channel, and 256 colours or
@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from . import _accel
+from .errors import PixportError
 from .image import Image, each, threads, upright_exif
 
 COLOUR_TYPE = {1: 0, 2: 4, 3: 2, 4: 6}  # channels -> grey, grey+alpha, RGB, RGBA
@@ -222,14 +223,14 @@ def _adler_join(first: int, second: int, size: int) -> int:
 def _pack_level(raw: bytes) -> int:
     """libdeflate's level for these rows, a part from the middle deciding. Small pictures can take their
     time. Mostly blank ones (renders with a little in them) save few bytes for the time trying harder
-    costs. Photos gain nothing from it: its 1 is about 4 times as fast as zlib's 6 and as small."""
+    costs. Photos often gain nothing from it: its 1 is then about 4 times as fast as zlib's 6 and as small."""
     if len(raw) < SMALL:
         return PACK
     middle = raw[len(raw) // 2:len(raw) // 2 + PART]
-    fast, usual = (len(_accel.native.png_deflate(middle, n, 1, PART)) for n in (1, 6))
+    fast, usual, best = (len(_accel.native.png_deflate(middle, n, 1, PART)) for n in (1, 6, PACK))
     if usual * BLANK < len(middle):
         return 6
-    if len(raw) < PHOTO:
+    if len(raw) < PHOTO or best <= min(fast, usual) * 0.98:
         return PACK
     return 1 if fast <= usual * 1.01 else 6
 
@@ -294,6 +295,60 @@ def encode(pixels: np.ndarray, *, exif: bytes | None = None, icc: bytes | None =
         out.append(_chunk(b"IDAT", body[i:i + (1 << 26)]))
     out.append(_chunk(b"IEND", b""))
     return b"".join(out)
+
+
+MOST_PROFILE = 16 << 20  # bytes a colour profile may unpack to
+
+
+def read(path: str | Path, max_pixels: int | None = None) -> tuple[np.ndarray, dict] | None:
+    """(rows x columns x red, green, blue and alpha, uint8 or uint16; {"icc", "exif", "dpi"} as far as the file has them).
+    None for what is left to other readers: palettes, interlaced, animated and damaged files, colours that stand for
+    clear, fewer than 8 bits, more than max_pixels, or no pixport-native."""
+    if not _accel.has("png_decode"):
+        return None
+    d = Path(path).read_bytes()
+    if d[:8] != b"\x89PNG\r\n\x1a\n" or d[8:16] != b"\0\0\0\rIHDR" or len(d) < 33:
+        return None
+    w, h, depth, colour, packing, filtering, laced = struct.unpack(">IIBBBBB", d[16:29])
+    channels = {kind: n for n, kind in COLOUR_TYPE.items()}.get(colour)
+    if channels is None or depth not in (8, 16) or packing or filtering or laced or not w or not h:
+        return None
+    if max_pixels is not None and w * h > max_pixels:
+        return None
+    at, body, info, view = 8, [], {}, memoryview(d)
+    while at + 12 <= len(d):
+        n, kind = struct.unpack(">I4s", d[at:at + 8])
+        part, after = view[at + 8:at + 8 + n], at + 12 + n
+        if after > len(d) or zlib.crc32(view[at + 4:at + 8 + n]) != int.from_bytes(d[after - 4:after], "big"):
+            return None
+        if kind == b"IDAT":
+            body.append(part)
+        elif kind in (b"tRNS", b"acTL"):
+            return None
+        elif kind == b"iCCP":
+            name, _, packed = bytes(part).partition(b"\0")
+            z = zlib.decompressobj()
+            try:
+                info["icc"] = z.decompress(packed[1:], MOST_PROFILE)
+            except zlib.error:
+                return None
+            if not name or not z.eof:
+                return None
+        elif kind == b"eXIf":
+            info["exif"] = bytes(part)
+        elif kind == b"pHYs" and n == 9:
+            x, y, unit = struct.unpack(">IIB", part)
+            if unit == 1:
+                info["dpi"] = (x * 0.0254, y * 0.0254)
+        elif kind == b"IEND":
+            break
+        at = after
+    else:
+        return None
+    try:
+        return _accel.native.png_decode(bytes(body[0]) if len(body) == 1 else b"".join(body), w, h, channels, depth), info
+    except PixportError:
+        return None
 
 
 def write(img: Image, path: Path, bits: int | None = None, **opts) -> None:

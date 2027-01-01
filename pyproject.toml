@@ -5,33 +5,39 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pixport"
 dynamic = ["version"]
-description = "Read camera RAW (CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF, DNG), GIMP XCF, OpenEXR, Radiance HDR and JPEG XL, and write PNG, TIFF, EXR, HDR and JPEG XL, in Python with NumPy."
+description = "Read camera RAW (CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF, DNG), GIMP XCF, OpenEXR, Radiance HDR, JPEG XL and HEIC, write PNG, TIFF, EXR, HDR and JPEG XL, and edit layered pictures, in Python with NumPy."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
-authors = [{ name = "Pure Tech" }]
+license-files = ["LICENSE", "src/pixport/colour/NAMES-LICENSES.txt"]
+authors = [{ name = "Crisp Tech" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
-keywords = ["raw", "cr2", "cr3", "nef", "arw", "dng", "raf", "orf", "rw2", "demosaic", "xcf", "gimp", "exr", "openexr", "hdr", "jpeg xl", "jxl"]
+keywords = ["raw", "cr2", "cr3", "nef", "arw", "dng", "raf", "orf", "rw2", "demosaic", "xcf", "gimp", "exr", "openexr", "hdr", "jpeg xl", "jxl", "heic", "heif", "layers", "blend modes", "image filters", "colour", "color picker", "color names", "ciede2000"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Multimedia :: Graphics :: Graphics Conversion",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.16,<0.17", "pillow>=10"]
+dev = ["pytest>=8", "ruff>=0.16,<0.17", "pillow>=10", "pillow-heif>=0.18"]
 
 [project.scripts]
 pixport = "pixport.__main__:main"
 
 [project.urls]
-Source = "https://github.com/puretechteam/pixport"
+Homepage = "https://github.com/crisptech/pixport"
+Source = "https://github.com/crisptech/pixport"
+Issues = "https://github.com/crisptech/pixport/issues"
+Changelog = "https://github.com/crisptech/pixport/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "pixport.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"pixport.colour" = ["names.tsv.gz", "NAMES-LICENSES.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

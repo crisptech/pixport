@@ -11,7 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .image import Image
+from . import _accel
+from .image import Image, each
 from .raw.tiff import EXIF_IFD, _le_value, _pack_ifd, read_ifd
 
 ROWS_PER_STRIP = 64
@@ -74,6 +75,16 @@ def _predict(block: np.ndarray, c: int) -> np.ndarray:
     return out
 
 
+def _packer(middle: bytes, level: int):
+    """What packs a strip. With pixport-native, at the usual level, libdeflate: at its quickest where the middle strip
+    gets no smaller by trying harder (photos)."""
+    if level != 6 or not _accel.has("png_deflate"):
+        return lambda raw: zlib.compress(raw, level)
+    fast, usual = (len(_accel.native.png_deflate(middle, n, 1, len(middle))) for n in (1, 6))
+    own = 1 if fast <= usual * 1.01 else 6
+    return lambda raw: _accel.native.png_deflate(raw, own, 1, len(raw))
+
+
 def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str] | None = None, level: int = 6,
            dpi: float | tuple[float, float] | None = None, exif: bytes | None = None) -> bytes:
     if pixels.ndim == 2:
@@ -83,10 +94,11 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
         raise ValueError("TIFF takes 1 to 4 channels of 8 or 16 bits")
     bits = 16 if pixels.dtype == np.uint16 else 8
     flat = np.ascontiguousarray(pixels).reshape(h, w * c)
-    strips = []
-    for y in range(0, h, ROWS_PER_STRIP):
-        block = _predict(flat[y:y + ROWS_PER_STRIP], c)
-        strips.append(zlib.compress(block.astype("<u2" if bits == 16 else np.uint8).tobytes(), level))
+
+    def rows(y: int) -> bytes:
+        return _predict(flat[y:y + ROWS_PER_STRIP], c).astype("<u2" if bits == 16 else np.uint8, copy=False).tobytes()
+    pack = _packer(rows(h // 2 // ROWS_PER_STRIP * ROWS_PER_STRIP), level)
+    strips = each(lambda y: pack(rows(y)), range(0, h, ROWS_PER_STRIP))
     entries: list[tuple[int, int, int, bytes]] = []  # tag, type, count, value bytes
 
     def add(tag, typ, values):
