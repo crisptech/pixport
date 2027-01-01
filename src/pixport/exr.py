@@ -1666,6 +1666,8 @@ def write(img: Image, path: Path, compression: str = "zip", pixel_type: str = "h
               + _attr_bytes("pixelAspectRatio", "float", struct.pack("<f", 1.0))
               + _attr_bytes("screenWindowCenter", "v2f", struct.pack("<2f", 0.0, 0.0))
               + _attr_bytes("screenWindowWidth", "float", struct.pack("<f", 1.0))
+              + b"".join(_attr_bytes(key, "string", img.metadata[key].encode())
+                         for key in ("comments", "owner") if isinstance(img.metadata.get(key), str))
               + b"\0")
     lines = _LINES[comp]
     part = Part({}, chans, (0, 0, w - 1, h - 1), (0, 0, w - 1, h - 1), comp, "scanlineimage")

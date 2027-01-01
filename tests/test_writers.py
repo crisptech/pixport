@@ -325,6 +325,8 @@ def test_exr_half_keeps_a_very_bright_pixel_bright(tmp_path):
     ("exr", "compresion"), ("exr", "exposure"), ("hdr", "lossless"),
     ("png", "exposre"), ("tif", "compression"), ("tiff", "quality"), ("jxl", "bits"),
 ])
+
+
 def test_unknown_write_option_is_named_before_encoding(tmp_path, fmt, option):
     img = pixport.Image(np.full((4, 4, 3), 0.5, np.float32), "linear")
     dst = tmp_path / f"out.{fmt}"
