@@ -2,11 +2,11 @@
 
 Newest first.
 
-## 2027-01-01: unreleased
+## Unreleased
 
 ### Fixed
 
-- The command line now reports an error if you give `--background` for a format other than JPEG. When converting a transparent image to JPEG, the default background remains white.
+- The command line refuses `--background` for any output but JPEG, before it reads the picture, instead of ignoring it. Contributed by [@Luffyfan789](https://github.com/Luffyfan789) in [#41](https://github.com/crisptech/pixport/pull/41).
 
 ## 2026-12-26: pixport 0.3.0, a layered canvas, picture filters, HEIC, and faster PNG
 
