@@ -12,6 +12,7 @@ import pytest
 
 import pixport
 from pixport import _accel, exr
+from pixport.__main__ import main
 from pixport.errors import PixportError, UnsupportedError
 from pixport.image import Image
 
@@ -329,6 +330,29 @@ def test_layers_and_views(tmp_path):
     # nothing picture-like: the first channel as grey
     p.write_bytes(make_exr({"depth": np.full((2, 2), 3.0, np.float32)}))
     assert pixport.read(p).pixels.shape == (2, 2, 1)
+
+
+def test_cli_exr_keeps_text_and_reports_missing_channels(tmp_path, capsys):
+    src, dst = tmp_path / "in.exr", tmp_path / "out.exr"
+    plane = np.full((2, 3), 0.5, np.float16)
+    attrs = _attr("comments", "string", "café".encode()) + _attr("owner", "string", b"studio")
+    src.write_bytes(make_exr(dict.fromkeys(["R", "G", "B", "Z", "diffuse.R"], plane), attrs=attrs))
+    assert main([str(src), str(dst)]) == 0
+    meta = pixport.read(dst).metadata
+    assert meta["comments"] == "café" and meta["owner"] == "studio"
+    err = capsys.readouterr().err
+    assert "diffuse.R" in err and "Z" in err
+    assert main([str(dst), str(src)]) == 0
+    assert not capsys.readouterr().err
+
+
+def test_cli_exr_reports_skipped_parts(tmp_path, capsys):
+    src, dst = tmp_path / "in.exr", tmp_path / "out.exr"
+    plane = np.ones((3, 4), np.float16)
+    src.write_bytes(make_multipart([("depth", {"Z": plane}), ("beauty", dict.fromkeys("RGB", plane))]))
+    assert main([str(src), str(dst)]) == 0
+    err = capsys.readouterr().err
+    assert "depth" in err and "beauty" not in err
 
 
 def test_multipart_picks_the_picture(tmp_path):
