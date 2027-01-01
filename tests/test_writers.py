@@ -319,3 +319,27 @@ def test_exr_half_keeps_a_very_bright_pixel_bright(tmp_path):
     pixport.write(pixport.Image(px, "linear", {}), tmp_path / "a.exr", "exr")
     back = pixport.read(tmp_path / "a.exr").pixels[0, 0]
     assert back[0] == 65504.0 and back[1] == 2.0 and np.isinf(back[2])
+
+
+@pytest.mark.parametrize("fmt, option", [
+    ("exr", "compresion"), ("exr", "exposure"), ("hdr", "lossless"),
+    ("png", "exposre"), ("tif", "compression"), ("tiff", "quality"), ("jxl", "bits"),
+])
+
+
+def test_unknown_write_option_is_named_before_encoding(tmp_path, fmt, option):
+    img = pixport.Image(np.full((4, 4, 3), 0.5, np.float32), "linear")
+    dst = tmp_path / f"out.{fmt}"
+    with pytest.raises(pixport.PixportError, match=f"unknown option for {fmt}: {option}"):
+        pixport.write(img, dst, **{option: True})
+    assert not dst.exists()
+
+
+@pytest.mark.parametrize("fmt", ["png", "tiff"])
+def test_write_display_options(tmp_path, fmt):
+    pil = pytest.importorskip("PIL.Image")
+    img = pixport.Image(np.full((4, 4, 3), 0.5, np.float32), "linear")
+    dst = tmp_path / f"out.{fmt}"
+    pixport.write(img, dst, bits=8, exposure=-1, tonemap="clip", level=3)
+    with pil.open(dst) as decoded:
+        np.testing.assert_array_equal(np.asarray(decoded.convert("RGB")), img.to_srgb(bits=8, exposure=-1))
