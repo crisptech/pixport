@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="bits per channel for PNG/TIFF (default: 16 for RAW, EXR, HDR and high-bit XCF, else 8)")
     ap.add_argument("--exposure", type=float,
                     help="stops brighter (+) or darker (-) for linear input when writing PNG, TIFF or via Pillow")
-    ap.add_argument("--background", default="white",
+    ap.add_argument("--background",
                     help="background color for transparent JPEG output (default: white)")
     ap.add_argument("--formats", action="store_true", help="list the formats and exit")
     ap.add_argument("--version", action="version", version=f"pixport {__version__}")
@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
             raise PixportError(f"--exposure is not supported for {ext.upper()} output")
         if own and a.bits is not None:
             raise PixportError(f"--bits is not supported for {ext.upper()} output")
+        if a.background is None:
+            a.background = "white"
+        elif ext not in ("jpg", "jpeg"):
+            raise PixportError(f"--background is not supported for {ext.upper()} output")
         img = read(a.src)
         if ext in ("png", "tif", "tiff"):
             write(img, dst, bits=a.bits, exposure=a.exposure or 0.0)

@@ -25,6 +25,7 @@ def alpha_exr(tmp_path):
 @pytest.mark.parametrize(("ext", "args", "background"), [
     ("jpg", [], (255, 255, 255)),
     ("jpeg", ["--background", "#204060"], (32, 64, 96)),
+    ("JpEg", ["--background", "white"], (255, 255, 255)),
 ])
 def test_cli_flattens_alpha_for_jpeg(tmp_path, alpha_exr, ext, args, background):
     dst = tmp_path / f"output.{ext}"
@@ -38,6 +39,16 @@ def test_cli_flattens_alpha_for_jpeg(tmp_path, alpha_exr, ext, args, background)
         assert image.getpixel((27, 16)) == pytest.approx((255, 0, 0), abs=4)
 
 
+@pytest.mark.parametrize(("ext", "color"), [("png", "black"), ("png", "nonsense"), ("webp", "white")])
+def test_cli_rejects_background_for_non_jpeg(tmp_path, alpha_exr, ext, color):
+    dst = tmp_path / f"output.{ext}"
+    result = subprocess.run([sys.executable, "-m", "pixport", str(alpha_exr), str(dst), "--background", color],
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    assert "--background" in result.stderr
+    assert not dst.exists()
+
+
 def test_cli_keeps_alpha_for_webp(tmp_path, alpha_exr):
     dst = tmp_path / "output.webp"
     result = subprocess.run([sys.executable, "-m", "pixport", str(alpha_exr), str(dst)],
@@ -49,12 +60,13 @@ def test_cli_keeps_alpha_for_webp(tmp_path, alpha_exr):
         assert image.getpixel((4, 16))[3] == 0
 
 
-def test_cli_rejects_transparent_jpeg_background(tmp_path, alpha_exr):
+@pytest.mark.parametrize(("color", "message"), [("#12345600", "opaque"), ("", "can't write")])
+def test_cli_rejects_invalid_jpeg_background(tmp_path, alpha_exr, color, message):
     dst = tmp_path / "output.jpg"
-    result = subprocess.run([sys.executable, "-m", "pixport", "--background", "#12345600",
+    result = subprocess.run([sys.executable, "-m", "pixport", "--background", color,
                              str(alpha_exr), str(dst)], capture_output=True, text=True, check=False)
     assert result.returncode == 1
-    assert "opaque" in result.stderr
+    assert message in result.stderr
     assert not dst.exists()
 
 
