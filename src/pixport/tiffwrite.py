@@ -16,7 +16,7 @@ from .image import Image, each
 from .raw.tiff import EXIF_IFD, _le_value, _pack_ifd, read_ifd
 
 ROWS_PER_STRIP = 64
-ASCII, SHORT, LONG, RATIONAL, UNDEFINED = 2, 3, 4, 5, 7
+BYTE, ASCII, SHORT, LONG, RATIONAL, UNDEFINED = 1, 2, 3, 4, 5, 7
 
 # Capture metadata describes the source photo, not the new TIFF's dimensions or pixel encoding.
 _CAMERA_TAGS = {
@@ -86,7 +86,7 @@ def _packer(middle: bytes, level: int):
 
 
 def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str] | None = None, level: int = 6,
-           dpi: float | tuple[float, float] | None = None, exif: bytes | None = None) -> bytes:
+           dpi: float | tuple[float, float] | None = None, exif: bytes | None = None, xmp: bytes | None = None) -> bytes:
     if pixels.ndim == 2:
         pixels = pixels[:, :, None]
     h, w, c = pixels.shape
@@ -102,7 +102,7 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
     entries: list[tuple[int, int, int, bytes]] = []  # tag, type, count, value bytes
 
     def add(tag, typ, values):
-        if typ in (ASCII, UNDEFINED):
+        if typ in (BYTE, ASCII, UNDEFINED):
             data = values if isinstance(values, bytes) else values.encode("latin-1", "replace") + b"\0"
             entries.append((tag, typ, len(data), data))
         else:
@@ -131,6 +131,8 @@ def encode(pixels: np.ndarray, *, icc: bytes | None = None, text: dict[int, str]
     add(317, SHORT, [2])  # horizontal predictor
     if c in (2, 4):
         add(338, SHORT, [2])  # unassociated alpha
+    if xmp:
+        add(700, BYTE, xmp)
     if icc:
         add(34675, UNDEFINED, icc)
     camera = _camera_entries(exif)
@@ -180,4 +182,4 @@ def write(img: Image, path: Path, bits: int | None = None, *, exposure: float = 
     text = {271: str(md.get("make", "") or ""), 272: str(md.get("model", "") or ""),
             306: str(md.get("datetime", "") or ""), 305: "pixport"}
     Path(path).write_bytes(encode(px, icc=img.display_icc(), text=text, level=level,
-                                 dpi=md.get("dpi"), exif=md.get("exif")))
+                                 dpi=md.get("dpi"), exif=md.get("exif"), xmp=md.get("xmp")))

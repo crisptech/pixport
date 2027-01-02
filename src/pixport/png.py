@@ -1,5 +1,5 @@
-"""PNG writing, 8 or 16 bits a channel (Pillow can't write 16-bit colour), with the photo's EXIF and
-ICC profile and resolution carried over (eXIf, iCCP and pHYs chunks); and :func:`read`, for the usual kinds of PNG.
+"""PNG writing, 8 or 16 bits a channel (Pillow can't write 16-bit colour), with the photo's EXIF,
+XMP, ICC profile and resolution carried over (eXIf, iTXt, iCCP and pHYs chunks). :func:`read` handles the usual kinds of PNG.
 
 Pictures are stored as small as they losslessly go: 16 bits that only hold 8 bits' worth become 8,
 an alpha channel that's opaque everywhere is dropped, grey stays one channel, and 256 colours or
@@ -263,7 +263,7 @@ def deflate(raw: bytes, level: int = LEVEL, strategy: int = zlib.Z_DEFAULT_STRAT
 
 
 def encode(pixels: np.ndarray, *, exif: bytes | None = None, icc: bytes | None = None,
-           dpi: float | tuple[float, float] | None = None, level: int = LEVEL) -> bytes:
+           dpi: float | tuple[float, float] | None = None, level: int = LEVEL, xmp: bytes | None = None) -> bytes:
     """A PNG of an (h, w, c) uint8 or uint16 array, in its smallest lossless form (:func:`reduce`)."""
     if pixels.ndim == 2:
         pixels = pixels[:, :, None]
@@ -276,6 +276,14 @@ def encode(pixels: np.ndarray, *, exif: bytes | None = None, icc: bytes | None =
         out.append(_chunk(b"iCCP", b"ICC Profile\x00\x00" + zlib.compress(icc)))
     if exif:
         out.append(_chunk(b"eXIf", exif))
+    if xmp and b"\0" not in xmp:
+        try:
+            xmp.decode("utf-8")
+        except UnicodeDecodeError:
+            pass  # iTXt requires UTF-8, even if the source metadata is malformed.
+        else:
+            # Uncompressed, with empty language and translated keyword fields.
+            out.append(_chunk(b"iTXt", b"XML:com.adobe.xmp\0\0\0\0\0" + xmp))
     if (resolution := _physical_resolution(dpi)) is not None:
         out.append(_chunk(b"pHYs", resolution))
     if palette is not None:
@@ -359,4 +367,4 @@ def write(img: Image, path: Path, bits: int | None = None, *, exposure: float = 
         bits = 16 if img.transfer == "linear" or img.metadata.get("bits", 8) > 8 else 8
     px = img.to_srgb(bits=bits, exposure=exposure, tonemap=tonemap)
     Path(path).write_bytes(encode(px, exif=upright_exif(img.metadata.get("exif")), icc=img.display_icc(),
-                                  dpi=img.metadata.get("dpi"), level=level))
+                                  dpi=img.metadata.get("dpi"), level=level, xmp=img.metadata.get("xmp")))
