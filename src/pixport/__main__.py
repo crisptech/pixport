@@ -12,6 +12,7 @@ from . import PixportError, __version__, formats, read, write
 from .image import upright_exif
 
 _JPEG_MAX_APP1_PAYLOAD = 65533  # The 16-bit segment length includes its two length bytes.
+_JPEG_MAX_XMP = _JPEG_MAX_APP1_PAYLOAD - len(b"http://ns.adobe.com/xap/1.0/\0")
 
 
 def _same_file(src: Path, dst: Path) -> bool:
@@ -120,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
                     exif = b"Exif\x00\x00" + exif
                     if ext == "webp" or len(exif) <= _JPEG_MAX_APP1_PAYLOAD:
                         save_options["exif"] = exif
+            xmp = img.metadata.get("xmp")
+            if ext in ("jpg", "jpeg") and xmp and len(xmp) <= _JPEG_MAX_XMP:
+                save_options["xmp"] = xmp  # Pillow 11 and later
             pil.save(dst, **save_options)
             if flattened:
                 print(f"pixport: flattened transparency onto {a.background} for JPEG output", file=sys.stderr)
